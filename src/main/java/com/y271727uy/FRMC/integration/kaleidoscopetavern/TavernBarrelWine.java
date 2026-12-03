@@ -60,7 +60,12 @@ public final class TavernBarrelWine {
 
     public static boolean usesConfiguredYield(ResourceLocation id) {
         return isYoukaiBottleRecipe(id)
+                || isBreweryRecipe(id)
                 || isAdaptedBarrelRecipe(id) && id.getPath().startsWith("tavern_barrel/yeastnfeast/");
+    }
+
+    public static boolean isBreweryRecipe(ResourceLocation id) {
+        return isAdaptedBarrelRecipe(id) && id.getPath().startsWith("tavern_barrel/brewery/");
     }
 
     public static boolean isAdaptedBarrelRecipe(ResourceLocation id) {

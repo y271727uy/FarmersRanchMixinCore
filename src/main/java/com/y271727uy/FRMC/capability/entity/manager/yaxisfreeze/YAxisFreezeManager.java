@@ -6,6 +6,7 @@ import com.y271727uy.FRMC.capability.entity.manager.entityactivity.MobFreeze;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.Level;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -60,6 +61,12 @@ public final class YAxisFreezeManager {
     public static void clear() {
         FROZEN.clear();
         CULLED_SINCE_TICK.clear();
+    }
+
+    /** 维度卸载时丢掉该维度的实体，不做任何唤醒。 */
+    public static void forgetLevel(Level level) {
+        FROZEN.removeIf(mob -> mob.level() == level);
+        CULLED_SINCE_TICK.keySet().removeIf(mob -> mob.level() == level);
     }
 
     private static boolean isCulledForAll(Mob mob, List<ServerPlayer> players) {

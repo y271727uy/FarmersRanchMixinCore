@@ -17,8 +17,10 @@ public final class VillagerOptimizationConfig {
     private static final String VILLAGE_FREEZE_HOLD_TICKS = "village_freeze_hold_ticks";
     private static final String VILLAGE_FREEZE_MIN_AWAKE_TICKS = "village_freeze_min_awake_ticks";
     private static final String VILLAGE_FREEZE_RESTOCK_CATCH_UP = "village_freeze_restock_catch_up";
+    private static final String VILLAGE_FREEZE_RELEASE_PER_TICK = "village_freeze_release_per_tick";
     private static volatile int villageFreezeMinAwakeTicks = 200;
     private static volatile boolean villageFreezeRestockCatchUp = true;
+    private static volatile int villageFreezeReleasePerTick = 8;
     private static volatile boolean zeroProgressPathCooldown = true;
     private static volatile boolean villageFreeze = true;
     private static volatile float villageFreezeMspt = 45.0F;
@@ -52,7 +54,10 @@ public final class VillagerOptimizationConfig {
                           at which pressure turns on / off. village_freeze_hold_ticks: minimum time pressure stays on.
                         village_freeze_min_awake_ticks: after waking, a villager stays awake at least this long.
                         village_freeze_restock_catch_up: a villager frozen through work hours gets, on waking, the one
-                          vanilla restock check it missed at its workstation (vanilla daily limits still apply).""");
+                          vanilla restock check it missed at its workstation (vanilla daily limits still apply).
+                        village_freeze_release_per_tick: when pressure is released, unseen frozen villagers are woken
+                          at most this many per tick instead of all at once (seen, attacked or busy villagers still
+                          wake immediately). 0 = wake all at once.""");
             }
         } catch (IOException ignored) {
             // Keep defaults when the optional villager config cannot be used.
@@ -64,10 +69,15 @@ public final class VillagerOptimizationConfig {
         villageFreezeHoldTicks = (int) bounded(properties, VILLAGE_FREEZE_HOLD_TICKS, 200.0F, 0.0F, 12000.0F);
         villageFreezeMinAwakeTicks = (int) bounded(properties, VILLAGE_FREEZE_MIN_AWAKE_TICKS, 200.0F, 0.0F, 12000.0F);
         villageFreezeRestockCatchUp = bool(properties, VILLAGE_FREEZE_RESTOCK_CATCH_UP, true);
+        villageFreezeReleasePerTick = (int) bounded(properties, VILLAGE_FREEZE_RELEASE_PER_TICK, 8.0F, 0.0F, 10000.0F);
     }
 
     public static int villageFreezeMinAwakeTicks() {
         return villageFreezeMinAwakeTicks;
+    }
+
+    public static int villageFreezeReleasePerTick() {
+        return villageFreezeReleasePerTick;
     }
 
     public static boolean villageFreezeRestockCatchUp() {
@@ -103,6 +113,7 @@ public final class VillagerOptimizationConfig {
         properties.setProperty(VILLAGE_FREEZE_HOLD_TICKS, "200");
         properties.setProperty(VILLAGE_FREEZE_MIN_AWAKE_TICKS, "200");
         properties.setProperty(VILLAGE_FREEZE_RESTOCK_CATCH_UP, "true");
+        properties.setProperty(VILLAGE_FREEZE_RELEASE_PER_TICK, "8");
         return properties;
     }
 

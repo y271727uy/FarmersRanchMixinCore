@@ -24,6 +24,7 @@ public final class TavernMugs {
     public static final ResourceLocation EMPTY_ID = new ResourceLocation("kaleidoscope_tavern", EMPTY);
     public static final ResourceLocation FILLED_ID = new ResourceLocation("kaleidoscope_tavern", FILLED);
     public static final ResourceLocation TANKARD_ID = new ResourceLocation("brewinandchewin", "tankard");
+    public static final ResourceLocation BREWERY_MUG_ID = new ResourceLocation("brewery", "beer_mug");
     private static final VoxelShape SHAPE = Block.box(5, 0, 5, 14, 8, 11);
 
     private TavernMugs() {

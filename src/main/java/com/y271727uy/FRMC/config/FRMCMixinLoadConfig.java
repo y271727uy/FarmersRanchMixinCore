@@ -76,6 +76,10 @@ public final class FRMCMixinLoadConfig {
         new OptionalMixinIntegration("farmersrespite.", "farmersrespite"),
         new OptionalMixinIntegration("farmersrespite.client.jei.", "farmersrespite", "jei"),
         new OptionalMixinIntegration("ftbquests.", "ftbquests"),
+        new OptionalMixinIntegration("ftblibrary.", "ftblibrary"),
+        new OptionalMixinIntegration("sophisticatedcore.", "sophisticatedcore"),
+        // 字段类型来自小地图，两个都装了才加载。
+        new OptionalMixinIntegration("xaero.worldmap.SupportXaeroMinimapAccessor", "xaeroworldmap", "xaerominimap"),
         new OptionalMixinIntegration("foragersinsight.", "foragersinsight"),
         new OptionalMixinIntegration("forestry.", "forestry"),
         new OptionalMixinIntegration("fruits_delight.", "fruitsdelight"),
@@ -86,6 +90,7 @@ public final class FRMCMixinLoadConfig {
         new OptionalMixinIntegration("kaleidoscopecookery.", "kaleidoscope_cookery"),
         new OptionalMixinIntegration("kaleidoscopetavern.brewery.bac.", "kaleidoscope_tavern", "brewery", "brewinandchewin"),
         new OptionalMixinIntegration("alcocraftplus.", "alcocraftplus", "brewinandchewin"),
+        new OptionalMixinIntegration("brewery.", "brewery", "brewinandchewin"),
         new OptionalMixinIntegration("yeastnfeast.", "yeastnfeast", "brewinandchewin"),
         new OptionalMixinIntegration("kaleidoscopetavern.brewery.", "kaleidoscope_tavern", "brewery"),
         new OptionalMixinIntegration("kaleidoscopetavern.vinery.", "kaleidoscope_tavern", "vinery"),

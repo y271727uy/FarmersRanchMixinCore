@@ -88,6 +88,8 @@ public class FRMCMod {
         com.y271727uy.FRMC.integration.alexsmobs.AlexsMobsLevelMapRelease.register();
         com.y271727uy.FRMC.integration.kubejs.KubeJSServerResourcesRelease.register();
         com.y271727uy.FRMC.integration.xaero.XaeroServerConfigRelease.register();
+        com.y271727uy.FRMC.integration.sereneseasons.SereneSeasonsServerRelease.register();
+        com.y271727uy.FRMC.integration.ftbquests.FtbQuestsServerRelease.register();
         com.y271727uy.FRMC.capability.leak.GhostPlayerSweeper.register();
         com.y271727uy.FRMC.capability.worldgen.BiomeLookupDiagnostics.register();
         MooncakeDelightCroptopiaIntegration.registerListeners(modEventBus);

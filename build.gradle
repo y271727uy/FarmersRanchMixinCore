@@ -172,7 +172,7 @@ dependencies {
     modCompileOnly 'xaerolib:xaerolib-forge-1.20.1-1.7.1'
     modImplementation("maven.modrinth:architectury-api:1MKTLiiG")
     modCompileOnly("maven.modrinth:kotlin-for-forge:Zsh14XeQ")
-    modCompileOnly("maven.modrinth:lets-do-farm-charm:9fzY3YV6")
+    modImplementation("maven.modrinth:lets-do-farm-charm:9fzY3YV6") // Required by Brewery at runtime.
     modCompileOnly("maven.modrinth:vintage-delight:q8Ght7Bo")
     modCompileOnly("maven.modrinth:fruits-delight:qPyefm6m")
     //modImplementation("maven.modrinth:observable:QtSVNyjm")
@@ -261,6 +261,9 @@ dependencies {
     modCompileOnly 'entity_model_features:entity_model_features_1.20.1-forge-3.2.2'  //实体模型特性
     modCompileOnly 'entity_texture_features:entity_texture_features_1.20.1-forge-7.1'  //实体纹理特性
     modCompileOnly 'touhoulittlemaid:touhoulittlemaid-1.5.3-forge+mc1.20.1'
+    modImplementation'sophisticatedcabinet:sophisticatedcabinet-1.0.0'
+    modImplementation 'sophisticatedcore:sophisticatedcore-1.20.1-1.5.1.2335'
+    modImplementation 'sophisticatedstorage:sophisticatedstorage-1.20.1-1.4.86.2131'
     //modImplementation ''
     //modImplementation 'ImmediatelyFast:ImmediatelyFast-Forge-1.5.5+1.20.4'
 

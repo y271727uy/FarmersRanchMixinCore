@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -28,6 +29,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -47,11 +50,14 @@ import java.util.Map;
 public final class VillagerFreezeManager {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final double HOSTILE_RADIUS_SQR = 16.0D * 16.0D;
-    private static final Map<Mob, FrozenAt> FROZEN = new HashMap<>();
+    // Insertion order: on a staggered release the longest-frozen villagers wake first.
+    private static final Map<Mob, FrozenAt> FROZEN = new LinkedHashMap<>();
     private static final Map<Mob, Long> HIDDEN_SINCE_TICK = new HashMap<>();
     private static final Map<Mob, Long> AWAKE_UNTIL_TICK = new HashMap<>();
     private static VillagePressureGauge gauge;
     private static float lastMspt;
+    /** Villagers thawed by the staggered release since pressure was last released; logged when it finishes. */
+    private static int releasedCount;
 
     private VillagerFreezeManager() {
     }
@@ -80,7 +86,7 @@ public final class VillagerFreezeManager {
         }
     }
 
-    /** Pressure released or the feature reset: wake everyone, with the same restock catch-up. */
+    /** Feature reset: wake everyone at once, with the same restock catch-up. Pressure release is staggered instead. */
     public static void clear() {
         HIDDEN_SINCE_TICK.clear();
         if (!FROZEN.isEmpty()) {
@@ -92,6 +98,29 @@ public final class VillagerFreezeManager {
                 }
             });
         }
+    }
+
+    /**
+     * 服务器停止后调用：只丢弃状态，不解冻。
+     *
+     * <p>不能用 {@link #clear()}：停服时实体没有被卸载（{@code isRemoved()} 仍为 false），{@code clear()} 会对每个村民走
+     * {@code thaw()}，既会把它重新写进 {@code AWAKE_UNTIL_TICK}（又泄漏一次），又可能在存档写完之后调用 {@code restock()}。
+     * 冻结只是内存里的状态，丢掉它不影响存档。
+     */
+    public static void resetForServerStop() {
+        FROZEN.clear();
+        HIDDEN_SINCE_TICK.clear();
+        AWAKE_UNTIL_TICK.clear();
+        gauge = null;
+        lastMspt = 0.0F;
+        releasedCount = 0;
+    }
+
+    /** 维度卸载时丢掉该维度的村民，同样不解冻（理由见 {@link #resetForServerStop()}）。 */
+    public static void forgetLevel(Level level) {
+        FROZEN.keySet().removeIf(mob -> mob.level() == level);
+        HIDDEN_SINCE_TICK.keySet().removeIf(mob -> mob.level() == level);
+        AWAKE_UNTIL_TICK.keySet().removeIf(mob -> mob.level() == level);
     }
 
     /** Samples server load once per evaluation pass. */
@@ -110,8 +139,14 @@ public final class VillagerFreezeManager {
         if (before != now) {
             LOGGER.info("Village freeze pressure {} at {} MSPT (frozen villagers: {})",
                     now ? "engaged" : "released", String.format("%.1f", lastMspt), FROZEN.size());
+            // Release no longer thaws everyone here: waking a whole village in one tick (POI lookups, path
+            // searches and restock catch-up all at once) is a spike of its own. tickRelease() spreads it out.
+            releasedCount = 0;
             if (!now) {
-                clear();
+                HIDDEN_SINCE_TICK.clear();
+                if (VillagerOptimizationConfig.villageFreezeReleasePerTick() <= 0) {
+                    clear();
+                }
             }
         }
         if (!AWAKE_UNTIL_TICK.isEmpty()) {
@@ -120,9 +155,53 @@ public final class VillagerFreezeManager {
         }
     }
 
+    /**
+     * Called every server tick. After pressure is released, thaws at most
+     * {@code village_freeze_release_per_tick} villagers per tick, longest-frozen first. Villagers that are seen,
+     * attacked, interacted with or have something urgent are woken immediately by the usual paths, not here.
+     * If pressure comes back mid-release, the rest simply stay frozen under the normal rules.
+     */
+    public static void tickRelease() {
+        if (FROZEN.isEmpty() || gauge == null || gauge.high()) {
+            return;
+        }
+        int budget = VillagerOptimizationConfig.villageFreezeReleasePerTick();
+        if (budget <= 0) {
+            clear();
+            return;
+        }
+        Iterator<Map.Entry<Mob, FrozenAt>> iterator = FROZEN.entrySet().iterator();
+        while (budget > 0 && iterator.hasNext()) {
+            Map.Entry<Mob, FrozenAt> entry = iterator.next();
+            Mob mob = entry.getKey();
+            iterator.remove();
+            HIDDEN_SINCE_TICK.remove(mob);
+            if (mob.isRemoved()) {
+                AWAKE_UNTIL_TICK.remove(mob);
+                continue;
+            }
+            thaw(mob, entry.getValue());
+            releasedCount++;
+            budget--;
+        }
+        if (FROZEN.isEmpty() && releasedCount > 0) {
+            LOGGER.info("Village freeze staggered release finished (thawed villagers: {})", releasedCount);
+            releasedCount = 0;
+        }
+    }
+
     public static void evaluate(ServerLevel level, Mob mob, List<ServerPlayer> players) {
-        if (gauge == null || !gauge.high() || mob.isNoAi() || players.isEmpty()
-                || !EntityVisibilityPolicy.isHiddenFromAll(players, mob.getId())) {
+        if (gauge == null || !gauge.high()) {
+            // Pressure is off. A frozen villager that is still unseen and has nothing urgent waits for
+            // tickRelease(); anything else wakes now, exactly as before.
+            if (gauge != null && FROZEN.containsKey(mob) && VillagerOptimizationConfig.villageFreezeReleasePerTick() > 0
+                    && isHidden(mob, players) && !mustStayAwake(level, mob)) {
+                return;
+            }
+            wake(mob);
+            return;
+        }
+        if (!isHidden(mob, players)) {
             wake(mob);
             return;
         }
@@ -145,6 +224,10 @@ public final class VillagerFreezeManager {
         // tick, instead of MoveToTargetSink seeing a finished path, dropping the walk target and idling.
         FROZEN.put(mob, new FrozenAt(now, level.getDayTime()));
         MobFreeze.haltInputs(mob);
+    }
+
+    private static boolean isHidden(Mob mob, List<ServerPlayer> players) {
+        return !mob.isNoAi() && !players.isEmpty() && EntityVisibilityPolicy.isHiddenFromAll(players, mob.getId());
     }
 
     /** Any attack, including fall, fire and lava damage that has no attacker to remember. */

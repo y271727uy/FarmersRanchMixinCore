@@ -1,6 +1,5 @@
 package com.y271727uy.FRMC.integration.citadel;
 
-import com.github.alexthe666.citadel.Citadel;
 import com.github.alexthe666.citadel.ServerProxy;
 import com.y271727uy.FRMC.FRMCMod;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -28,10 +27,9 @@ public final class CitadelServerRelease {
     /** 单独成类，未安装 Citadel 时不会链接它的类。 */
     private static final class CitadelAccess {
         private static void release(ServerStoppedEvent event) {
-            ServerProxy proxy = Citadel.PROXY;
-            if (proxy != null && proxy.getMinecraftServer() == event.getServer()) {
-                ServerProxy.setMinecraftServer(null);
-            }
+            // 不能和 PROXY.getMinecraftServer() 比较：客户端上 PROXY 是 ClientProxy，它直接返回 null，比较永远不成立。
+            // 同一 JVM 里服务器只会一个停了下一个才开始，新服务器会在 ServerAboutToStart 时让 Citadel 重新设置。
+            ServerProxy.setMinecraftServer(null);
         }
     }
 }

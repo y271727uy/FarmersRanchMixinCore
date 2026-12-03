@@ -24,6 +24,17 @@ public final class EntityOverloadCleanupManager {
     private EntityOverloadCleanupManager() {
     }
 
+    /** 服务器停止后调用：已关闭的世界不能再留在这两张表里。 */
+    public static void clear() {
+        LAST_INSPECTION.clear();
+        LAST_CLEANUP.clear();
+    }
+
+    public static void remove(ServerLevel level) {
+        LAST_INSPECTION.remove(level);
+        LAST_CLEANUP.remove(level);
+    }
+
     public static void evaluate(ServerLevel level, List<ServerPlayer> players) {
         if (!EntityActivityConfig.overloadCleanupEnabled()) {
             return;

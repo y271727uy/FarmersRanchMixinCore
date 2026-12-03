@@ -19,6 +19,15 @@ public final class ChunkMobPressureTracker {
     private ChunkMobPressureTracker() {
     }
 
+    /** 服务器停止后调用：已关闭的世界不能再留在这张表里。 */
+    public static void clear() {
+        PRESSURES.clear();
+    }
+
+    public static void remove(ServerLevel level) {
+        PRESSURES.remove(level);
+    }
+
     public static void refresh(ServerLevel level, Set<Mob> mobs) {
         Map<Long, ChunkPressure> pressures = new HashMap<>();
         for (Mob mob : mobs) {

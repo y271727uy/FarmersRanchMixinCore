@@ -76,7 +76,8 @@ public abstract class BarrelWineOutputMixin {
             cancellable = true)
     private void frmc$fillPlacedBottle(Level level, BlockPos pos, BlockState carrier, ItemStack recipeResult,
                                        CallbackInfo ci, @Local(ordinal = 1) ItemStack output) {
-        boolean woodenMug = TavernMugs.EMPTY_ID.equals(ForgeRegistries.BLOCKS.getKey(carrier.getBlock()));
+        var carrierId = ForgeRegistries.BLOCKS.getKey(carrier.getBlock());
+        boolean woodenMug = TavernMugs.EMPTY_ID.equals(carrierId) || frmc$isBreweryMug(carrierId);
         Block display = woodenMug ? ForgeRegistries.BLOCKS.getValue(TavernMugs.FILLED_ID)
             : frmc$glassDisplay(carrier.getBlock() == ModBlocks.EMPTY_GLASSWARE.get(), output);
         if (frmc$placeDrink(level, pos, carrier, output, display)) {
@@ -97,7 +98,7 @@ public abstract class BarrelWineOutputMixin {
         ItemStack emptyCups = carrier.getItem();
         ResourceLocation carrierId = ForgeRegistries.ITEMS.getKey(emptyCups.getItem());
         Block display = null;
-        if (TavernMugs.TANKARD_ID.equals(carrierId)) {
+        if (TavernMugs.TANKARD_ID.equals(carrierId) || frmc$isBreweryMug(carrierId)) {
             display = ForgeRegistries.BLOCKS.getValue(TavernMugs.FILLED_ID);
         } else if (emptyCups.is(ModBlocks.EMPTY_GLASSWARE.get().asItem())) {
             display = ForgeRegistries.BLOCKS.getValue(TavernBarrelWine.COCKTAIL_DISPLAY);
@@ -112,6 +113,11 @@ public abstract class BarrelWineOutputMixin {
             resetIfOutputEmpty();
             ci.cancel();
         }
+    }
+
+    @Unique
+    private boolean frmc$isBreweryMug(ResourceLocation carrierId) {
+        return TavernMugs.BREWERY_MUG_ID.equals(carrierId) && TavernBarrelWine.isBreweryRecipe(recipeId);
     }
 
     @Inject(method = "transformItemCarrier", at = @At(value = "INVOKE", remap = true,

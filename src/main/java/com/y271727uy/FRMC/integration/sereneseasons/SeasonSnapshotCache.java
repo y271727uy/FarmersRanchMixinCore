@@ -46,6 +46,11 @@ public final class SeasonSnapshotCache {
         ENTRIES.remove(level);
     }
 
+    /** 服务器停止后由 {@link SereneSeasonsServerRelease} 调用。 */
+    public static void clear() {
+        ENTRIES.clear();
+    }
+
     public record Snapshot(
         long gameTime,
         int seasonCycleTicks,

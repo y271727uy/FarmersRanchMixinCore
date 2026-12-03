@@ -11,6 +11,9 @@ import net.minecraft.world.entity.Mob;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.util.ArrayList;
@@ -111,6 +114,38 @@ public final class EntityActivityManager {
         wake(mob);
     }
 
+    /**
+     * 世界状态的统一清理入口。停服时实体不会被卸载，{@code EntityLeaveLevelEvent} 不触发，
+     * 这些表会把整套已关闭的世界一直留在内存里。重新进世界时 {@code EntityJoinLevelEvent} 会重新填满 TRACKED。
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onServerStopped(ServerStoppedEvent event) {
+        TRACKED.clear();
+        SLEEPING.clear();
+        THROTTLED.clear();
+        HIDDEN_SINCE_TICK.clear();
+        YAxisFreezeManager.clear();
+        VillagerFreezeManager.resetForServerStop();
+        ChunkMobPressureTracker.clear();
+        EntityOverloadCleanupManager.clear();
+        evaluationCountdown = 0;
+    }
+
+    /** 单独卸载某个维度时只去掉属于它的状态。世界关闭时实体同样不会经过 EntityLeaveLevelEvent，所以按实体的表也要筛掉。 */
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            TRACKED.remove(level);
+            SLEEPING.removeIf(mob -> mob.level() == level);
+            THROTTLED.removeIf(mob -> mob.level() == level);
+            HIDDEN_SINCE_TICK.keySet().removeIf(mob -> mob.level() == level);
+            YAxisFreezeManager.forgetLevel(level);
+            VillagerFreezeManager.forgetLevel(level);
+            ChunkMobPressureTracker.remove(level);
+            EntityOverloadCleanupManager.remove(level);
+        }
+    }
+
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
@@ -124,6 +159,7 @@ public final class EntityActivityManager {
             VillagerFreezeManager.clear();
             return;
         }
+        VillagerFreezeManager.tickRelease();
         if (evaluationCountdown > 0) {
             evaluationCountdown--;
             return;

@@ -169,5 +169,10 @@
   "frmc.embeddium.options.chunk_upload_budget.name": "区块上传预算",
   "frmc.embeddium.options.chunk_upload_budget.tooltip": "限制每帧上传到显卡的区块网格数据量，超出的部分留到之后几帧再上传。可以削平大量区块段同时构建完成时的卡顿尖峰，代价是这些区块段会晚几帧出现。\n\n你放置或破坏方块引起的更新不会被推迟；等待上传的区块段过多时会自动解除限制。\n\n如果发现区块加载明显变慢，请调高数值或关闭此项。",
   "frmc.embeddium.options.chunk_upload_budget.unlimited": "不限制",
-  "frmc.embeddium.options.chunk_upload_budget.kb": "每帧 %s KB"
+  "frmc.embeddium.options.chunk_upload_budget.kb": "每帧 %s KB",
+  "frmc.sereneseasons.color_cache.verify.no_level": "当前不在世界中。",
+  "frmc.sereneseasons.color_cache.verify.passed": "季节颜色缓存自检通过：样本 %s，命中 %s，不一致 %s，非纯函数 %s，resolver 冷热不一致 %s，缓存%s。",
+  "frmc.sereneseasons.color_cache.verify.failed": "季节颜色缓存自检失败：样本 %s，命中 %s，不一致 %s，非纯函数 %s，resolver 冷热不一致 %s，缓存%s。",
+  "frmc.sereneseasons.color_cache.enabled": "已启用",
+  "frmc.sereneseasons.color_cache.disabled": "已关闭"
 }

@@ -177,5 +177,10 @@
   "frmc.embeddium.options.chunk_upload_budget.name": "Chunk Upload Budget",
   "frmc.embeddium.options.chunk_upload_budget.tooltip": "Limits how much finished chunk mesh data is uploaded to the GPU per frame; anything over the limit is uploaded on the following frames. This smooths frame time spikes when many chunk sections finish building at once, but those sections appear a few frames later.\n\nBlocks you place or break are never delayed, and the limit is lifted automatically when too many sections are waiting.\n\nIf chunks load visibly slower, raise the value or turn it off.",
   "frmc.embeddium.options.chunk_upload_budget.unlimited": "Unlimited",
-  "frmc.embeddium.options.chunk_upload_budget.kb": "%s KB per frame"
+  "frmc.embeddium.options.chunk_upload_budget.kb": "%s KB per frame",
+  "frmc.sereneseasons.color_cache.verify.no_level": "Not in a world.",
+  "frmc.sereneseasons.color_cache.verify.passed": "Season color cache self-check passed: %s samples, %s hits, %s mismatches, %s impure, %s resolver cold/warm mismatches, cache %s.",
+  "frmc.sereneseasons.color_cache.verify.failed": "Season color cache self-check FAILED: %s samples, %s hits, %s mismatches, %s impure, %s resolver cold/warm mismatches, cache %s.",
+  "frmc.sereneseasons.color_cache.enabled": "enabled",
+  "frmc.sereneseasons.color_cache.disabled": "disabled"
 }
