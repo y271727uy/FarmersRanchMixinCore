@@ -82,6 +82,7 @@ public class FRMCMod {
         UntamedWildsAnimationConfig.register();
         com.y271727uy.FRMC.integration.vitalherbs.VitalHerbsRenderConfig.register();
         com.y271727uy.FRMC.integration.stellarview.StellarViewRenderConfig.register();
+        com.y271727uy.FRMC.capability.hud.HudFrameLimitConfig.register();
         EntityRenderDiagnosticsConfig.load();
 
         var modEventBus = MooncakeDelightCroptopiaIntegration.getModEventBus();
@@ -122,10 +123,6 @@ public class FRMCMod {
         MinecraftForge.EVENT_BUS.register(VillagerProfiler.class);
         MinecraftForge.EVENT_BUS.register(com.y271727uy.FRMC.capability.entity.manager.village.VillagerFreezeManager.class);
         MinecraftForge.EVENT_BUS.register(VillagerProfilerCommands.class);
-        if (ModList.get().isLoaded("touhou_little_maid")) {
-            MinecraftForge.EVENT_BUS.register(com.y271727uy.FRMC.integration.touhoulittlemaid.diagnostics.MaidProfiler.class);
-            MinecraftForge.EVENT_BUS.register(com.y271727uy.FRMC.integration.touhoulittlemaid.diagnostics.MaidProfilerCommands.class);
-        }
         DataGroupInit.init();
         FtbQuestsIntegration.register();
         // MinecraftForge.EVENT_BUS.addListener(PrefabStructureReloadListener::onAddReloadListeners);
