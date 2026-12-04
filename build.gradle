@@ -83,6 +83,15 @@ legacyForge {
 
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+            // 自动化测试：gradlew runClient -PfrmcQuickPlay=<存档文件夹> 启动后直接进入该单人存档。
+            if (project.hasProperty('frmcQuickPlay')) {
+                programArguments.addAll('--quickPlaySingleplayer', project.property('frmcQuickPlay').toString())
+            }
+            // 自动化测试：-PfrmcWidth=1920 -PfrmcHeight=1009 按玩家平时的窗口尺寸启动（默认 854x480 会低估像素开销）。
+            if (project.hasProperty('frmcWidth') && project.hasProperty('frmcHeight')) {
+                programArguments.addAll('--width', project.property('frmcWidth').toString(),
+                        '--height', project.property('frmcHeight').toString())
+            }
         }
 
         server {
@@ -169,7 +178,7 @@ dependencies {
     modImplementation("maven.modrinth:jei:p7yZWpEg")
     modImplementation 'geckolib:geckolib-forge-1.20.1-4.8.4'
     modCompileOnly 'mclib:mclib-20'
-    modCompileOnly 'xaerolib:xaerolib-forge-1.20.1-1.7.1'
+    modCompileOnly 'xaerolib:xaerolib-forge-1.20.1-1.7.3'
     modImplementation("maven.modrinth:architectury-api:1MKTLiiG")
     modCompileOnly("maven.modrinth:kotlin-for-forge:Zsh14XeQ")
     modImplementation("maven.modrinth:lets-do-farm-charm:9fzY3YV6") // Required by Brewery at runtime.
@@ -187,7 +196,7 @@ dependencies {
     modImplementation 'AI-Improvements:AI-Improvements-1.20-0.5.2'
     modImplementation 'chloride:chloride-FORGE-mc1.20.1-v1.8.1'
     modImplementation 'embeddium:embeddium-0.3.31+mc1.20.1'
-    modCompileOnly 'oculus:oculus-mc1.20.1-1.8.0'
+    modImplementation 'oculus:oculus-mc1.20.1-1.8.0'
     modImplementation 'modernfix:modernfix-forge-5.27.85+mc1.20.1'
     modImplementation 'ferritecore:ferritecore-6.0.1-forge'
     modImplementation 'flerovium:flerovium-forge-1.20.1-1.2.19-all'
@@ -213,13 +222,14 @@ dependencies {
     modCompileOnly 'kaleidoscopecookery:kaleidoscopecookery-1.5.0-forge+mc1.20.1'  //森罗厨房
     modCompileOnly 'kubejs:kubejs-forge-2001.6.5-build.26'
     modCompileOnly 'rhino:rhino-forge-2001.2.3-build.10'
-    modImplementation 'xaeroworldmap:xaeroworldmap-forge-1.20.1-1.45.0'
-    modImplementation 'xaerominimap:xaerominimap-forge-1.20.1-26.4.2'
+    modImplementation 'xaeroworldmap:xaeroworldmap-forge-1.20.1-1.47.0'
+    modImplementation 'xaerominimap:xaerominimap-forge-1.20.1-26.6.0'
     modImplementation 'lumenized:lumenized-1.0.0'
     modImplementation 'GlitchCore:GlitchCore-forge-1.20.1-0.0.1.1'
     modImplementation 'SereneSeasons:SereneSeasons-forge-1.20.1-9.1.0.3'
     modImplementation 'netmusic:netmusic-1.5.2-forge+mc1.20.1'
     modCompileOnly 'ForgifiedFabricAPI:fabric-api-0.92.6+1.11.15+1.20.1'
+    modRuntimeOnly 'ForgifiedFabricAPI:fabric-api-0.92.6+1.11.15+1.20.1' // Embeddium 的 WorldSlice 实现 FabricBlockView；装 Oculus 时运行时必须有
     modCompileOnly 'Sinytraconnector:Connector-1.0.0-beta.49+1.20.1'
     modCompileOnly 'ftb-library:ftb-library-forge-2001.2.13'
     modImplementation 'acceleratedrendering:acceleratedrendering-1.0.14-1.20.1-alpha'
@@ -240,6 +250,7 @@ dependencies {
     modImplementation 'BrewinAndChewin:BrewinAndChewin-1.20.1-3.2.1'
     modCompileOnly 'nether-s-exoticism:nether-s-exoticism-1.20.1-1.2.9'
     modImplementation 'vital_herbs:vital_herbs-6.1.1-forge-1.20.1'
+    modImplementation 'stellarview:Stellar.View-1.20.1-0.5.3-Forge'
     modImplementation 'ldlib:ldlib-forge-1.20.1-1.0.52.a'
     modImplementation 'fastchunkgen:fastchunkgen-0.40-all'
     modImplementation 'noisium:noisium-forge-2.3.0+mc1.20-1.20.1'

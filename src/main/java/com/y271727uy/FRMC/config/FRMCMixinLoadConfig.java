@@ -110,6 +110,7 @@ public final class FRMCMixinLoadConfig {
         new OptionalMixinIntegration("ruok.particlerain.", "ruokmod", "particlerain"),
         new OptionalMixinIntegration("stardew_valley_food.", "sdvf"),
         new OptionalMixinIntegration("starlight.", "starlight"),
+        new OptionalMixinIntegration("stellarview.", "stellarview"),
         new OptionalMixinIntegration("guideme.", "guideme", "starlight"),
         new OptionalMixinIntegration("terrablender.", "terrablender"),
         new OptionalMixinIntegration("sereneseasons.", "sereneseasons"),
