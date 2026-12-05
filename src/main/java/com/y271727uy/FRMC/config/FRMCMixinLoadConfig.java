@@ -97,6 +97,7 @@ public final class FRMCMixinLoadConfig {
         new OptionalMixinIntegration("kaleidoscopetavern.client.BarrelRecipeCategoryMixin", "kaleidoscope_tavern", "jei"),
         new OptionalMixinIntegration("kaleidoscopetavern.client.ShakerRecipeCategoryMixin", "kaleidoscope_tavern", "jei"),
         new OptionalMixinIntegration("kaleidoscopetavern.", "kaleidoscope_tavern"),
+        new OptionalMixinIntegration("dungeonsdelight.", "dungeonsdelight"),
         new OptionalMixinIntegration("kubejs.", "kubejs"),
         new OptionalMixinIntegration("manors_bounty.", "manors_bounty"),
         new OptionalMixinIntegration("manors_bounty_machine.", "manors_bounty_machine"),

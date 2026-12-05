@@ -15,6 +15,7 @@ public final class EmbeddiumPortConfig {
     public static final ForgeConfigSpec.BooleanValue SPRITE_MARKING_PER_TICK;
     public static final ForgeConfigSpec.BooleanValue BLOCK_TINT_CACHE;
     public static final ForgeConfigSpec.BooleanValue SHADER_SOURCE_CACHE;
+    public static final ForgeConfigSpec.BooleanValue OPAQUE_SPRITE_FILL_SKIP;
     public static final ForgeConfigSpec.IntValue SHADOW_UPDATE_INTERVAL;
     public static final ForgeConfigSpec.IntValue CHUNK_UPLOAD_BUDGET_KB;
 
@@ -72,6 +73,13 @@ public final class EmbeddiumPortConfig {
                 "their contents cannot change while the game runs, so the cached text is identical."
             )
             .define("shader_source_cache", true);
+        OPAQUE_SPRITE_FILL_SKIP = builder
+            .comment(
+                "When loading textures with mipmaps enabled, skip Embeddium's transparent pixel color fill for textures that have no fully transparent pixel.",
+                "That fill only rewrites fully transparent pixels, so for such textures it computes an average color and then changes nothing;",
+                "textures with transparent pixels are still processed exactly as before. Takes effect on the next resource reload."
+            )
+            .define("opaque_sprite_fill_skip", true);
         SHADOW_UPDATE_INTERVAL = builder
             .comment(
                 "With an Oculus shader pack active, render the shadow map once every N frames (1 = every frame).",
@@ -123,6 +131,10 @@ public final class EmbeddiumPortConfig {
 
     public static boolean shaderSourceCache() {
         return SPEC.isLoaded() && SHADER_SOURCE_CACHE.get();
+    }
+
+    public static boolean opaqueSpriteFillSkip() {
+        return SPEC.isLoaded() && OPAQUE_SPRITE_FILL_SKIP.get();
     }
 
     public static int shadowUpdateInterval() {

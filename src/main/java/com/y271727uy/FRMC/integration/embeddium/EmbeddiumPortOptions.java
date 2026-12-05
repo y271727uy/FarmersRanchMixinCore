@@ -63,6 +63,7 @@ public final class EmbeddiumPortOptions {
                 toggle("perf.AbstractVertexSorterMixin", "radix_vertex_sort", EmbeddiumPortConfig.RADIX_VERTEX_SORT, OptionImpact.LOW),
                 toggle("perf.SodiumWorldRendererSpriteTickMixin", "sprite_marking_per_tick", EmbeddiumPortConfig.SPRITE_MARKING_PER_TICK, OptionImpact.LOW),
                 toggle("perf.BlockRendererTintCacheMixin", "block_tint_cache", EmbeddiumPortConfig.BLOCK_TINT_CACHE, OptionImpact.LOW),
+                toggle("perf.SpriteContentsOpaqueFillSkipMixin", "opaque_sprite_fill_skip", EmbeddiumPortConfig.OPAQUE_SPRITE_FILL_SKIP, OptionImpact.LOW),
                 uploadBudget());
         }
 

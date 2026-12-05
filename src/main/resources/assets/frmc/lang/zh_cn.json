@@ -162,6 +162,8 @@
   "frmc.embeddium.options.sprite_marking_per_tick.tooltip": "Embeddium 每帧都会遍历所有可见区块段，把其中的动画纹理标为活跃；而纹理动画每秒只推进 20 次。启用后改为每个游戏刻标记一次，帧率越高省得越多。\n\n仅在“仅为可见纹理播放动画”开启时生效。如果发现视野内的动画纹理不动，请关闭此项。",
   "frmc.embeddium.options.block_tint_cache.name": "缓存方块染色",
   "frmc.embeddium.options.block_tint_cache.tooltip": "构建区块网格时，同一个方块模型里染色索引相同的面只查询一次颜色，加快带染色的多面方块的构建。受生物群系混合影响的草、树叶、水，以及其他模组自行注册的颜色提供器不受影响。\n\n如果发现方块颜色不对，请关闭此项后重载区块。",
+  "frmc.embeddium.options.opaque_sprite_fill_skip.name": "跳过不透明贴图填色",
+  "frmc.embeddium.options.opaque_sprite_fill_skip.tooltip": "开启 Mipmap 时，Embeddium 会给每张贴图的全透明像素填上平均色，防止远处出现黑边。没有全透明像素的贴图其实什么都不会被改，开启此项后直接跳过这些贴图的计算，加快资源加载；有透明像素的贴图照常处理，画面完全不变。\n\n修改后在下次重载资源（F3+T）时生效。",
   "frmc.embeddium.options.shadow_update_interval.name": "阴影更新间隔",
   "frmc.embeddium.options.shadow_update_interval.tooltip": "启用光影包时，阴影贴图每隔几帧才重新渲染一次，中间的帧沿用上一次的阴影并跟随相机移动。阴影通常是光影里最耗时的部分，调高可明显提升帧率。\n\n代价是移动的生物和太阳的阴影更新变慢，间隔越大越明显。\n\n使用体素化彩色光照等功能的光影包会自动保持每帧更新。未启用光影包时无效。",
   "frmc.embeddium.options.shadow_update_interval.every_frame": "每帧",
