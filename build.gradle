@@ -226,7 +226,8 @@ dependencies {
     modCompileOnly 'rhino:rhino-forge-2001.2.3-build.10'
     modImplementation 'xaeroworldmap:xaeroworldmap-forge-1.20.1-1.47.0'
     modImplementation 'xaerominimap:xaerominimap-forge-1.20.1-26.6.0'
-    modImplementation 'lumenized:lumenized-1.0.0'
+    // Lumenized 暂不适配 VulkanMod（Vulkan 下用 GL31 UBO 会崩），dev 运行时先不加载，只保留编译。
+    modCompileOnly 'lumenized:lumenized-1.0.0'
     modImplementation 'GlitchCore:GlitchCore-forge-1.20.1-0.0.1.1'
     modImplementation 'SereneSeasons:SereneSeasons-forge-1.20.1-9.1.0.3'
     modImplementation 'netmusic:netmusic-1.5.2-forge+mc1.20.1'
@@ -260,6 +261,8 @@ dependencies {
     modImplementation 'FastEvent:FastEvent-1.20.1-1.1.1'
     modCompileOnly 'EggDelight:EggDelight-v1.2-1.20.1'
     modCompileOnly 'DelightoFlight:DelightoFlight-1.20.1-1.4.3'
+    modCompileOnly 'alcocraftplus:alcocraftplus-1.20-2.2.0-forge'
+    modCompileOnly 'yeastnfeast:yeastnfeast-1.0.0-1.20.1+forge'
     modCompileOnly 'overweightfarming:overweightfarming-1.20.1-2.1.0-forge'
     modCompileOnly 'oceanic_delight:oceanic_delight-1.0.4-forge-1.20.1'
     modImplementation 'farmersrespite:farmersrespite-1.20.1-2.1.2'
@@ -277,6 +280,7 @@ dependencies {
     modImplementation'sophisticatedcabinet:sophisticatedcabinet-1.0.0'
     modImplementation 'sophisticatedcore:sophisticatedcore-1.20.1-1.5.1.2335'
     modImplementation 'sophisticatedstorage:sophisticatedstorage-1.20.1-1.4.86.2131'
+    modImplementation 'VulkanMod:VulkanMod_Forge_1.20.1-0.8-forge-1.20.1-all'
     //modImplementation ''
     //modImplementation 'ImmediatelyFast:ImmediatelyFast-Forge-1.5.5+1.20.4'
 

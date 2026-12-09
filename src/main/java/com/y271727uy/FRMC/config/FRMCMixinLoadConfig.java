@@ -1,5 +1,6 @@
 package com.y271727uy.FRMC.config;
 
+import com.y271727uy.FRMC.integration.vulkanmod.VulkanModeMixinGate;
 import com.y271727uy.frmc.mixinfabricextras.MixinFabricExtras;
 import java.util.List;
 import java.util.function.Predicate;
@@ -149,6 +150,10 @@ public final class FRMCMixinLoadConfig {
 
     /** Whether an optional integration mixin may load, based on the runtime mod list. */
     public static boolean isIntegrationEnabled(String mixinClassName) {
+        // VulkanMod 的 Vulkan 后端下，与其渲染路径冲突的 mixin 不加载；OpenGL 模式照常。
+        if (VulkanModeMixinGate.isBlocked(mixinClassName)) {
+            return false;
+        }
         if (XAERO_MINIMAP_REFRESH_MIXIN.equals(mixinClassName)) {
             return isModVersion("xaerominimap", "26.4.2")
                 && isIntegrationEnabled(mixinClassName, FRMCMixinLoadConfig::isModLoaded);
