@@ -128,6 +128,10 @@ public final class FRMCMixinLoadConfig {
         new OptionalMixinIntegration("vitalherbs.", "vital_herbs"),
         new OptionalMixinIntegration("xaero.minimap.", "xaerominimap"),
         new OptionalMixinIntegration("xaero.worldmap.", "xaeroworldmap"),
+        // 团队地图：目标类引用 FTB Teams API，需要 FTB Teams 同时在场。
+        new OptionalMixinIntegration("xaero.minimap.ftbteams.", "xaerominimap", "ftbteams"),
+        new OptionalMixinIntegration("xaero.worldmap.ftbteams.", "xaeroworldmap", "ftbteams"),
+        new OptionalMixinIntegration("ftbteams.", "ftbteams", "ftblibrary"),
         new OptionalMixinIntegration("youkaishomecoming.vinery.", "youkaishomecoming", "vinery"),
         new OptionalMixinIntegration("youkaishomecoming.", "youkaishomecoming")
     );

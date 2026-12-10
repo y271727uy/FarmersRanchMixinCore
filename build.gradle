@@ -60,6 +60,19 @@ tasks.register('repackComputatio', Jar) {
     manifest.attributes('Automatic-Module-Name': 'com.y271727uy.computatio')
 }
 
+def blahajSource = file('lib/blahaj-1.20.1-2.0.2.jar')
+
+// blahaj 是完整的 Forge 模组，原 MANIFEST 里有 MixinConfigs，重打包时必须保留，否则它的 mixin 不加载。
+tasks.register('repackblahaj', Jar) {
+    archiveFileName = blahajSource.name
+    destinationDirectory = layout.buildDirectory.dir('embedded-libs')
+    from(zipTree(blahajSource)) {
+        exclude 'META-INF/MANIFEST.MF'
+    }
+    manifest.attributes('MixinConfigs': 'blahaj.mixins.json',
+            'Automatic-Module-Name': 'blahaj')
+}
+
 // Mojang ships Java 17 to end users in 1.20.1, so mods should target Java 17.
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
@@ -91,6 +104,10 @@ legacyForge {
             if (project.hasProperty('frmcWidth') && project.hasProperty('frmcHeight')) {
                 programArguments.addAll('--width', project.property('frmcWidth').toString(),
                         '--height', project.property('frmcHeight').toString())
+            }
+            // 多人测试：-PfrmcUsername=Dev2 再开一个客户端，避免与默认的 Dev 撞名（同 UUID 无法同进一个世界）。
+            if (project.hasProperty('frmcUsername')) {
+                programArguments.addAll('--username', project.property('frmcUsername').toString())
             }
         }
 
@@ -226,7 +243,6 @@ dependencies {
     modCompileOnly 'rhino:rhino-forge-2001.2.3-build.10'
     modImplementation 'xaeroworldmap:xaeroworldmap-forge-1.20.1-1.47.0'
     modImplementation 'xaerominimap:xaerominimap-forge-1.20.1-26.6.0'
-    // Lumenized 暂不适配 VulkanMod（Vulkan 下用 GL31 UBO 会崩），dev 运行时先不加载，只保留编译。
     modCompileOnly 'lumenized:lumenized-1.0.0'
     modImplementation 'GlitchCore:GlitchCore-forge-1.20.1-0.0.1.1'
     modImplementation 'SereneSeasons:SereneSeasons-forge-1.20.1-9.1.0.3'
@@ -280,13 +296,20 @@ dependencies {
     modImplementation'sophisticatedcabinet:sophisticatedcabinet-1.0.0'
     modImplementation 'sophisticatedcore:sophisticatedcore-1.20.1-1.5.1.2335'
     modImplementation 'sophisticatedstorage:sophisticatedstorage-1.20.1-1.4.86.2131'
-    modImplementation 'VulkanMod:VulkanMod_Forge_1.20.1-0.8-forge-1.20.1-all'
+    modImplementation 'VulkanMod:VulkanModForge-1.20.1-0.8-alpha-all'
+    modImplementation 'TravelersTitles:TravelersTitles-1.20-Forge-4.0.2'
+    modImplementation 'YungsApi:YungsApi-1.20-Forge-4.0.6'
     //modImplementation ''
     //modImplementation 'ImmediatelyFast:ImmediatelyFast-Forge-1.5.5+1.20.4'
 
     compileOnly files('lib/MixinRuntime-mc1.20.1-1.0.jar')
     runtimeOnly files('lib/MixinRuntime-mc1.20.1-1.0.jar')
     jarJar files(tasks.named('repackMixinRuntime'))
+
+    compileOnly files('lib/blahaj-1.20.1-2.0.2.jar')
+    runtimeOnly files('lib/blahaj-1.20.1-2.0.2.jar')
+    jarJar files(tasks.named('repackblahaj'))
+
     compileOnly files('lib/computatio-0.1.0.jar')
     runtimeOnly files('lib/computatio-0.1.0.jar')
     clientAdditionalRuntimeClasspath files('lib/computatio-0.1.0.jar')

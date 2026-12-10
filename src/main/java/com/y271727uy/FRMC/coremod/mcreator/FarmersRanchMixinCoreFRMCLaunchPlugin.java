@@ -27,7 +27,7 @@ import java.util.Map;
  * 注意：本类在类加载链路上被调用，禁止引用任何游戏类（net.minecraft / net.minecraftforge 运行时类），
  * 否则会引起递归类加载。
  */
-public final class FRMCLaunchPlugin implements ILaunchPluginService {
+public final class FarmersRanchMixinCoreFRMCLaunchPlugin implements ILaunchPluginService {
     public static final String NAME = "frmc_mcreator";
     static final Logger LOGGER = LoggerFactory.getLogger("FRMC-LaunchPlugin");
 
@@ -61,7 +61,7 @@ public final class FRMCLaunchPlugin implements ILaunchPluginService {
             Map<String, ILaunchPluginService> current = (Map<String, ILaunchPluginService>) pluginsField.get(handler);
 
             Map<String, ILaunchPluginService> replacement = new LinkedHashMap<>(current);
-            FRMCLaunchPlugin plugin = new FRMCLaunchPlugin();
+            FarmersRanchMixinCoreFRMCLaunchPlugin plugin = new FarmersRanchMixinCoreFRMCLaunchPlugin();
             replacement.put(plugin.name(), plugin);
             pluginsField.set(handler, replacement);
 

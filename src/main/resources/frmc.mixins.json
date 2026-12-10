@@ -305,7 +305,9 @@
     "vietnam_delight.DurianBlockTickMixin",
     "vietnam_delight.cooking.CeramicClayPotBlockEntityMixin",
     "ftbquests.SubmitTaskMessageMixin",
-    "ftbquests.FTBQuestsEventHandlerAccessor"
+    "ftbquests.FTBQuestsEventHandlerAccessor",
+    "xaero.minimap.ftbteams.FTBTeamsSyncedTrackerMixin",
+    "xaero.worldmap.ftbteams.FTBTeamsSyncedTrackerMixin"
   ],
   "client": [
     "sereneseasons.SeasonColorCacheMixin",
@@ -410,6 +412,7 @@
     "embeddium.gui.ScrollBarComponentMixin",
     "embeddium.gui.ScrollableFrameMixin",
     "embeddium.gui.TabFrameMixin",
+    "embeddium.logo.TabHeaderWidgetLogoMixin",
     "embeddium.fade.RenderRegionMixin",
     "embeddium.fade.RenderSectionMixin",
     "embeddium.fade.RenderSectionManagerMixin",
@@ -471,7 +474,16 @@
     "youkaishomecoming.client.ShelfRendererMixin",
     "ruok.particlerain.ParticleRenderMixin",
     "vietnam_delight.FlamboyantGlowScannerMixin",
-    "vietnam_delight.RopeRenderCullingMixin"
+    "vietnam_delight.RopeRenderCullingMixin",
+    "ftbteams.MyTeamScreenMixin",
+    "xaero.minimap.ftbteams.ObjectCategoryHardRuleMixin",
+    "xaero.minimap.ftbteams.RadarColorHelperMixin",
+    "xaero.minimap.ftbteams.RadarStateUpdaterMixin",
+    "xaero.minimap.ftbteams.WaypointSharingHandlerMixin",
+    "xaero.minimap.ftbteams.GuiWaypointsMixin",
+    "xaero.worldmap.ftbteams.RightClickOptionAccessor",
+    "xaero.worldmap.ftbteams.GuiMapTeamShareMixin",
+    "xaero.worldmap.ftbteams.WaypointReaderTeamShareMixin"
   ],
   "server": [
     "delighto_flight.DFNetworkingMixin",

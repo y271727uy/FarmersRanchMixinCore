@@ -111,6 +111,12 @@ public class FRMCMod {
         EntityActivityNetwork.register();
         MinecraftForge.EVENT_BUS.register(EntityActivityNetwork.class);
         BlockCheckingNetwork.register();
+        com.y271727uy.FRMC.integration.travelerstitles.StructureTitleNetwork.register();
+        com.y271727uy.FRMC.capability.teammap.TeamMapNetwork.register();
+        if (ModList.get().isLoaded("ftbteams")) {
+            com.y271727uy.FRMC.integration.ftbteams.FtbTeamsTeamMapIntegration.register();
+        }
+        MinecraftForge.EVENT_BUS.register(com.y271727uy.FRMC.integration.travelerstitles.StructureTitleTracker.class);
         MinecraftForge.EVENT_BUS.register(BlockCheckingNetwork.class);
         EntityActivityConfig.load();
         MobSpawnRateConfig.load();

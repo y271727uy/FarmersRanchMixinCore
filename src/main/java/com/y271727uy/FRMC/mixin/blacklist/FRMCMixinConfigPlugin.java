@@ -4,7 +4,7 @@ import com.y271727uy.FRMC.config.FRMCMixinLoadConfig;
 import com.y271727uy.FRMC.mixin.blacklist.application.FRMCMixinBlacklistApplication;
 import com.y271727uy.FRMC.bootstrap.MixinsquaredBootstrap;
 import com.y271727uy.FRMC.bootstrap.FastChunkGenDfuMixinRemoval;
-import com.y271727uy.FRMC.coremod.mcreator.FRMCLaunchPlugin;
+import com.y271727uy.FRMC.coremod.mcreator.FarmersRanchMixinCoreFRMCLaunchPlugin;
 
 import java.util.List;
 import java.util.Set;
@@ -41,7 +41,7 @@ public final class FRMCMixinConfigPlugin implements IMixinConfigPlugin {
             System.err.println("[FRMC] Failed to remove FastChunkGen DFU mixin: " + exception);
         }
         try {
-            FRMCLaunchPlugin.install();
+            FarmersRanchMixinCoreFRMCLaunchPlugin.install();
         } catch (Throwable exception) {
             System.err.println("[FRMC] Failed to install MCreator scan launch plugin: " + exception);
         }
