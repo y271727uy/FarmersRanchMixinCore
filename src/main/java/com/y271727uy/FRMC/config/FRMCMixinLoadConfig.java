@@ -60,6 +60,7 @@ public final class FRMCMixinLoadConfig {
         new OptionalMixinIntegration("acceleratedrendering.render.LivingEntityRendererCitadelLodMixin", "acceleratedrendering", "citadel"),
         new OptionalMixinIntegration("acceleratedrendering.buffer.AcceleratedRingBuffersCitadelMixin", "acceleratedrendering", "citadel"),
         new OptionalMixinIntegration("acceleratedrendering.", "acceleratedrendering"),
+        new OptionalMixinIntegration("almostunified.", "almostunified"),
         new OptionalMixinIntegration("betterfoliage.", "betterfoliage"),
         new OptionalMixinIntegration("braziliandelight.", "braziliandelight"),
         new OptionalMixinIntegration("blueprint.", "blueprint", "neapolitan", "regions_unexplored"),
@@ -113,7 +114,7 @@ public final class FRMCMixinLoadConfig {
         new OptionalMixinIntegration("stardew_valley_food.", "sdvf"),
         new OptionalMixinIntegration("starlight.", "starlight"),
         new OptionalMixinIntegration("stellarview.", "stellarview"),
-        new OptionalMixinIntegration("guideme.", "guideme", "starlight"),
+        new OptionalMixinIntegration("guideme.", "guideme"),
         new OptionalMixinIntegration("terrablender.", "terrablender"),
         new OptionalMixinIntegration("sereneseasons.", "sereneseasons"),
         new OptionalMixinIntegration("sinytra_connector.", "connectormod"),
@@ -218,6 +219,11 @@ public final class FRMCMixinLoadConfig {
             if (!modLoaded.test(requiredModId)) {
                 return false;
             }
+        }
+        if (relativeMixinName.startsWith("chloride.gui.accent.")
+                && (!modLoaded.test("embeddium") || !isClassPresent("me.srrapero720.chloride.impl.sodium.screens.SaltySettingsScreen")
+                || isClassPresent(EMBERBIUM_GUI_ANIMATION))) {
+            return false;
         }
         if (relativeMixinName.startsWith(EMBEDDIUM_GUI_MIXINS) && isClassPresent(EMBERBIUM_GUI_ANIMATION)) {
             return false;

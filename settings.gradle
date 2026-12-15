@@ -3,3 +3,5 @@ plugins {
 }
 
 include 'MixinFabricExtras'
+include 'ForgeTurbo'
+include 'ForgeTurboBoot'

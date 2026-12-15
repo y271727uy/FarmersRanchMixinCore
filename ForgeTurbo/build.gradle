@@ -1,0 +1,105 @@
+plugins {
+    id 'java-library'
+}
+
+group = rootProject.property('mod_group_id')
+version = rootProject.property('mod_version')
+
+base {
+    archivesName = 'ForgeTurbo'
+}
+
+// 1.20.1 玩家端跑 Java 17
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://maven.minecraftforge.net'
+    }
+    // 仅测试：com.mojang:logging（fmlloader 的 LogUtils）
+    maven {
+        url = 'https://libraries.minecraft.net'
+        content { includeGroup 'com.mojang' }
+    }
+    // 仅测试：Mixin（OpcodeNamePatch 对比原方法）
+    maven {
+        url = 'https://repo.spongepowered.org/repository/maven-public/'
+        content { includeGroup 'org.spongepowered' }
+    }
+}
+
+// 入口 jar：作为普通文件嵌进本 jar，由 BootJarExtractor 解压到实例目录
+configurations {
+    forgeTurboBoot {
+        canBeConsumed = false
+        canBeResolved = true
+        transitive = false
+    }
+}
+
+// ForgeTurbo 核心既是 jarJar 进 FRMC 的 LIBRARY（PLUGIN 层，只负责解压入口 jar），
+// 也是被入口 jar 在 premain 阶段从内存加载的核心。Forge 加载栈只在编译期引用。
+// transitive = false：只需要这几个 jar 的 API，不拉它们的整棵依赖树。
+dependencies {
+    forgeTurboBoot project(':ForgeTurboBoot')
+
+    compileOnly('net.minecraftforge:fmlloader:1.20.1-47.4.29') { transitive = false }
+    compileOnly('net.minecraftforge:forgespi:7.0.1') { transitive = false }
+    compileOnly('cpw.mods:modlauncher:10.0.9') { transitive = false }
+    compileOnly('cpw.mods:securejarhandler:2.1.10') { transitive = false }
+    compileOnly('org.apache.logging.log4j:log4j-api:2.19.0') { transitive = false }
+    // 运行时用游戏自带的 ASM（47.4.29 是 9.9.1，在 -p 模块路径上）
+    compileOnly('org.ow2.asm:asm:9.9.1') { transitive = false }
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation('org.ow2.asm:asm:9.9.1') { transitive = false }
+    testImplementation('org.ow2.asm:asm-tree:9.9.1') { transitive = false }
+    testImplementation('org.ow2.asm:asm-analysis:9.9.1') { transitive = false }
+    testImplementation('org.ow2.asm:asm-util:9.9.1') { transitive = false }
+    // 测试里真正加载、运行改写后的 ModDirTransformerDiscoverer
+    testImplementation('net.minecraftforge:fmlloader:1.20.1-47.4.29') { transitive = false }
+    testImplementation('net.minecraftforge:forgespi:7.0.1') { transitive = false }
+    testImplementation('cpw.mods:modlauncher:10.0.9') { transitive = false }
+    testImplementation('cpw.mods:securejarhandler:2.1.10') { transitive = false }
+    testImplementation('com.mojang:logging:1.1.1') { transitive = false }
+    testImplementation('org.slf4j:slf4j-api:1.8.0-beta4') { transitive = false }
+    testImplementation('org.apache.logging.log4j:log4j-api:2.19.0') { transitive = false }
+    // OpcodeNamePatch 测试：与改写前的 Bytecode.getOpcodeName 逐值对比
+    testImplementation('org.spongepowered:mixin:0.8.5') { transitive = false }
+    // EventWrapperPatch 测试：用 eventbus 自己的 transformNode 生成监听器
+    testImplementation('net.minecraftforge:eventbus:6.2.33') { transitive = false }
+    testImplementation('net.jodah:typetools:0.6.3') { transitive = false }
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    // 与 Forge 1.20.1 启动参数一致：SecureJarHandler 的 UnionFileSystem 要反射进 JDK
+    jvmArgs '--add-opens', 'java.base/java.lang.invoke=ALL-UNNAMED',
+            '--add-opens', 'java.base/java.util.jar=ALL-UNNAMED'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('jar', Jar).configure {
+    into('META-INF/forgeturbo') {
+        from(configurations.forgeTurboBoot)
+        rename { 'ForgeTurboBoot.jar' }
+    }
+    manifest {
+        attributes(
+                // Forge：作为库放进 PLUGIN 层，才能被当作 IModLanguageProvider 加载
+                'FMLModType': 'LIBRARY',
+                // Forge 要求语言提供器有 Implementation-Version
+                'Implementation-Title': 'ForgeTurbo',
+                'Implementation-Version': project.version,
+                'Automatic-Module-Name': 'frmc.forgeturbo',
+                // 与入口 jar 的契约（BootContract）
+                'ForgeTurbo-Core-Entry': 'com.y271727uy.frmc.forgeturbo.ForgeTurboCore',
+                'ForgeTurbo-Min-Boot-Protocol': '1'
+        )
+    }
+}

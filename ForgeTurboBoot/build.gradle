@@ -1,0 +1,46 @@
+plugins {
+    id 'java'
+}
+
+group = rootProject.property('mod_group_id')
+version = rootProject.property('mod_version')
+
+base {
+    archivesName = 'ForgeTurboBoot'
+}
+
+// 入口 jar 会被解压到实例目录、长期不更新：只用 JDK 17 API，不依赖任何库。
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('jar', Jar).configure {
+    // 内容不变时字节也不变：否则每次构建都会让 FRMC 重新解压、覆盖玩家目录里的入口 jar
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    manifest {
+        attributes(
+                'Premain-Class': 'com.y271727uy.frmc.forgeturbo.boot.ForgeTurboBoot',
+                // 没有启动参数时由 SelfAttacher 动态挂载
+                'Agent-Class': 'com.y271727uy.frmc.forgeturbo.boot.ForgeTurboBoot',
+                'Can-Redefine-Classes': 'true',
+                'Can-Retransform-Classes': 'true',
+                'Implementation-Title': 'ForgeTurboBoot',
+                'Implementation-Version': project.version
+        )
+    }
+}

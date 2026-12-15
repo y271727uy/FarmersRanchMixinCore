@@ -73,7 +73,6 @@ tasks.register('repackblahaj', Jar) {
             'Automatic-Module-Name': 'blahaj')
 }
 
-// Mojang ships Java 17 to end users in 1.20.1, so mods should target Java 17.
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 legacyForge {
@@ -213,7 +212,7 @@ dependencies {
     modCompileOnly 'youkaishomecoming:youkaishomecoming-2.7.0'
     modImplementation 'entityculling:entityculling-forge-1.10.1-mc1.20.1'
     modImplementation 'AI-Improvements:AI-Improvements-1.20-0.5.2'
-    modImplementation 'chloride:chloride-FORGE-mc1.20.1-v1.8.1'
+    modImplementation 'chloride:chloride-FORGE-mc1.20.1-v2.0.2'
     modImplementation 'embeddium:embeddium-0.3.31+mc1.20.1'
     modImplementation 'oculus:oculus-mc1.20.1-1.8.0'
     modImplementation 'modernfix:modernfix-forge-5.27.85+mc1.20.1'
@@ -299,15 +298,21 @@ dependencies {
     modImplementation 'VulkanMod:VulkanModForge-1.20.1-0.8-alpha-all'
     modImplementation 'TravelersTitles:TravelersTitles-1.20-Forge-4.0.2'
     modImplementation 'YungsApi:YungsApi-1.20-Forge-4.0.6'
+    modImplementation 'almostunified:almostunified-forge-1.20.1-0.11.0'
     //modImplementation ''
     //modImplementation 'ImmediatelyFast:ImmediatelyFast-Forge-1.5.5+1.20.4'
+
+    modCompileOnly 'guideme:guideme-20.1.15'
+    modLocalRuntime 'guideme:guideme-20.1.15' // 仅 dev 测试用
+    implementation 'org.scilab.forge:jlatexmath:1.0.7'
+    additionalRuntimeClasspath 'org.scilab.forge:jlatexmath:1.0.7'
+    jarJar 'org.scilab.forge:jlatexmath:1.0.7'
 
     compileOnly files('lib/MixinRuntime-mc1.20.1-1.0.jar')
     runtimeOnly files('lib/MixinRuntime-mc1.20.1-1.0.jar')
     jarJar files(tasks.named('repackMixinRuntime'))
 
-    compileOnly files('lib/blahaj-1.20.1-2.0.2.jar')
-    runtimeOnly files('lib/blahaj-1.20.1-2.0.2.jar')
+    modCompileOnly 'blahaj:blahaj-1.20.1-2.0.2'
     jarJar files(tasks.named('repackblahaj'))
 
     compileOnly files('lib/computatio-0.1.0.jar')
@@ -317,6 +322,8 @@ dependencies {
     gameTestServerAdditionalRuntimeClasspath files('lib/computatio-0.1.0.jar')
     jarJar files(tasks.named('repackComputatio'))
     jarJar project(':MixinFabricExtras')
+    // ForgeTurbo：LIBRARY，负责解压入口 jar；真正的优化由 -javaagent:ForgeTurboBoot.jar 从这里读出核心启动
+    jarJar project(':ForgeTurbo')
     compileOnly project(':MixinFabricExtras')
     runtimeOnly project(':MixinFabricExtras')
 
@@ -400,6 +407,12 @@ tasks.named('compileTestJava') {
         into 'META-INF/licenses'
     }
     from('third_party/BiomeSpy-NOTICE.txt') {
+        into 'META-INF'
+    }
+    from('third_party/GuideNH-LICENSE.txt') {
+        into 'META-INF/licenses'
+    }
+    from('third_party/GuideNH-NOTICE.txt') {
         into 'META-INF'
     }
 }

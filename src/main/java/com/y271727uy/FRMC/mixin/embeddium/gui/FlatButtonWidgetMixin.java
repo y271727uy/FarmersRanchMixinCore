@@ -2,12 +2,12 @@ package com.y271727uy.FRMC.mixin.embeddium.gui;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.y271727uy.FRMC.integration.embeddium.EmbeddiumPortConfig;
 import com.y271727uy.FRMC.integration.embeddium.gui.GuiAnimation;
 import me.jellysquid.mods.sodium.client.gui.widgets.AbstractWidget;
 import me.jellysquid.mods.sodium.client.gui.widgets.FlatButtonWidget;
 import me.jellysquid.mods.sodium.client.util.Dim2i;
 import net.minecraft.client.gui.GuiGraphics;
-import org.embeddedt.embeddium.gui.theme.DefaultColors;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -85,7 +85,7 @@ public abstract class FlatButtonWidgetMixin extends AbstractWidget {
             return;
         }
 
-        int markerColor = GuiAnimation.scaleAlpha(DefaultColors.ELEMENT_ACTIVATED, Math.min(1.0f, selectedFade * 2.0f));
+        int markerColor = GuiAnimation.scaleAlpha(EmbeddiumPortConfig.accentColor(), Math.min(1.0f, selectedFade * 2.0f));
         float grow = GuiAnimation.smoothstep(selectedFade);
 
         if (this.leftAligned) {

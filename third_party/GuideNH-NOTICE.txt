@@ -1,0 +1,43 @@
+GuideNH (Minecraft 1.7.10, Forge)
+https://github.com/GTNewHorizons/GuideNH, commit 26f50c3cce6120e9e5e9d5c8b353c3aeff72a5f7
+Copyright (c) GuideNH contributors
+Licensed under the GNU Lesser General Public License, version 3.
+
+FRMC adapts two GuideNH features to GuideME on Minecraft 1.20.1:
+
+  - LaTeX formulas: layout and rasterization at the on-screen pixel resolution, vector-stage
+    scaling, a quantized pixel scale, and an area-averaged mipmap chain.
+  - Function graphs: the expression parser, function library, domain predicates, range and tick
+    selection, sampling, auto points, root finding and hover hit-testing.
+
+Following FRMC's layout, the adapted code is in:
+
+  com.y271727uy.FRMC.capability.guidemeextras.latex   rasterization, textures, caching
+  com.y271727uy.FRMC.capability.guidemeextras.graph   expression parser and graph math
+  com.y271727uy.FRMC.integration.guideme.latex        <Latex> tag and layout block for GuideME
+  com.y271727uy.FRMC.integration.guideme.graph        <FunctionGraph> / <Function> tags and block
+
+The adapted files carry a header that names their GuideNH origin. The complete license text is in
+GuideNH-LICENSE.txt and is also packaged as META-INF/licenses/GuideNH-LICENSE.txt in the FRMC
+artifact.
+
+Changes made by FRMC:
+  - OpenGL 1.x / Tessellator code replaced with Minecraft 1.20.1 NativeImage, TextureUtil and
+    BufferBuilder rendering.
+  - Formulas are rasterized in white and tinted with the vertex color, so one texture serves
+    both the light and the dark guide theme.
+  - Mipmap downsampling weights color by alpha, because FRMC stores straight (not premultiplied)
+    alpha.
+  - CJK fonts are registered with JLaTeXMath for Chinese, Japanese and Korean text in formulas.
+  - Formulas are validated when the page is compiled, so GuideME shows its own error for a
+    formula that cannot be parsed.
+  - Function expressions report parse errors to the guide author instead of silently becoming
+    an empty curve.
+  - Graph rendering rewritten with anti-aliased float geometry (com.y271727uy.FRMC.capability.
+    guidemeextras.render.ShapeBatch, FRMC's own code), segment clipping, and light/dark theme
+    colors. Drag latching, corner legends, rich tooltips and the funcgraph code fence are not
+    ported.
+
+JLaTeXMath 1.0.7 (https://github.com/opencollab/jlatexmath) is bundled unmodified through
+jarJar. It is licensed under the GNU General Public License, version 2 or later, with a linking
+exception. Its LICENSE and COPYING files ship inside its own JAR under META-INF.

@@ -6,7 +6,33 @@ import net.minecraftforge.fml.config.ModConfig;
 
 /** Emberbium 新增功能移植到原版 Embeddium 的开关，每项功能一个键。 */
 public final class EmbeddiumPortConfig {
+    public enum AccentColor {
+        PURPLE(0xFFCF7CB6),
+        SODIUM_ANGELICA(0xFF94E4D3),
+        VULKANMOD(0xCC660C0C),
+        EMBERBIUM(0xFF679BF5),
+        SODIUM_ROSE(0xFFE494A5),
+        SODIUM_LAVENDER(0xFFAB94E4),
+        SODIUM_SPROUT(0xFFCDE494),
+        SODIUM_ORCHID(0xFFD394E4),
+        SODIUM_WHEAT(0xFFE4D394),
+        BLUE(0xFF75AEFF),
+        CYAN(0xFF58DCE8),
+        MINT(0xFF65DFA9),
+        GOLD(0xFFFFD166),
+        ORANGE(0xFFFFA45B),
+        CORAL(0xFFFF8181),
+        WHITE(0xFFFFFFFF);
+
+        public final int argb;
+
+        AccentColor(int argb) {
+            this.argb = argb;
+        }
+    }
+
     public static final ForgeConfigSpec SPEC;
+    public static final ForgeConfigSpec.EnumValue<AccentColor> ACCENT_COLOR;
     public static final ForgeConfigSpec.BooleanValue GUI_ANIMATIONS;
     public static final ForgeConfigSpec.BooleanValue CHUNK_FADE_IN;
     public static final ForgeConfigSpec.BooleanValue MESH_BUFFER_GROWTH_FIX;
@@ -21,6 +47,9 @@ public final class EmbeddiumPortConfig {
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+        ACCENT_COLOR = builder
+            .comment("Accent color for Embeddium's video settings screen.")
+            .defineEnum("accent_color", AccentColor.PURPLE);
         GUI_ANIMATIONS = builder
             .comment(
                 "Animate Embeddium's video settings screen: hover fades, tick boxes, sliders, tab switches and scrolling.",
@@ -99,6 +128,10 @@ public final class EmbeddiumPortConfig {
     }
 
     private EmbeddiumPortConfig() {
+    }
+
+    public static int accentColor() {
+        return (SPEC.isLoaded() ? ACCENT_COLOR.get() : AccentColor.PURPLE).argb;
     }
 
     public static boolean guiAnimations() {

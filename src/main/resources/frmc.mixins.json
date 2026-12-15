@@ -6,6 +6,7 @@
   "refmap": "frmc.refmap.json",
   "plugin": "com.y271727uy.FRMC.mixin.blacklist.FRMCMixinConfigPlugin",
   "mixins": [
+    "almostunified.RecipeTransformerMixin",
     "minecraft.blockchecking.timing.ChunkTickTimingMixin",
     "minecraft.blockchecking.timing.EntityTickTimingMixin",
     "minecraft.blockchecking.timing.BlockEntityTickTimingMixin",
@@ -310,6 +311,11 @@
     "xaero.worldmap.ftbteams.FTBTeamsSyncedTrackerMixin"
   ],
   "client": [
+    "guideme.DefaultExtensionsMixin",
+    "guideme.GuidebookLevelMixin",
+    "guideme.LytGuidebookSceneMixin",
+    "guideme.LytGuidebookSceneViewportMixin",
+    "guideme.SceneTagCompilerMixin",
     "sereneseasons.SeasonColorCacheMixin",
     "citadel.tick.ClientTickRateTrackerMixin",
     "citadel.tick.ClientProxyMixin",
@@ -387,6 +393,7 @@
     "acceleratedrendering.touhoulittlemaid.IGeoRendererBatchMixin",
     "touhoulittlemaid.AnimationControllerMixin",
     "touhoulittlemaid.MolangValueMixin",
+    "touhoulittlemaid.ReloadResourceEventMixin",
     "touhoulittlemaid.IGeoRendererCullMixin",
     "citadel.model.BasicModelPartMixin",
     "citadel.model.AdvancedModelBoxMixin",
@@ -404,6 +411,7 @@
     "oculus.EmbeddiumEntityRenderMixin",
     "oculus.shadow.IrisRenderingPipelineShadowIntervalMixin",
     "oculus.shadow.ShadowRendererMatrixMixin",
+    "embeddium.gui.AccentColorMixin",
     "embeddium.gui.ControlElementMixin",
     "embeddium.gui.TickBoxControlElementMixin",
     "embeddium.gui.CyclingControlElementMixin",
@@ -432,6 +440,12 @@
     "untamed_wilds.client.model.ModelTarantulaMixin",
     "untamed_wilds.client.model.ModelBigCatMixin",
     "chloride.entityactivity.EntityRenderDispatcherMixin",
+    "chloride.gui.InterfaceConfigMixin",
+    "chloride.gui.InterfacePageMixin",
+    "chloride.gui.accent.ModOptionsMixin",
+    "chloride.gui.accent.SaltySettingsScreenMixin",
+    "chloride.gui.accent.VanillaTabButtonMixin",
+    "chloride.gui.accent.VanillaEntryMixin",
     "chloride.yaxisfreeze.EntityCullingMixin",
     "farmersdelight.jei.CookingRecipeCategoryMixin",
     "minecraft.recipe.manager.ClientPacketListenerMixin",
@@ -483,7 +497,10 @@
     "xaero.minimap.ftbteams.GuiWaypointsMixin",
     "xaero.worldmap.ftbteams.RightClickOptionAccessor",
     "xaero.worldmap.ftbteams.GuiMapTeamShareMixin",
-    "xaero.worldmap.ftbteams.WaypointReaderTeamShareMixin"
+    "xaero.worldmap.ftbteams.WaypointReaderTeamShareMixin",
+    "displaydelight.ClientEventsModelBakingMixin",
+    "alexscaves.ClientProxyFullbrightBakeMixin",
+    "alexsmobs.ClientProxyGhostlyPickaxeBakeMixin"
   ],
   "server": [
     "delighto_flight.DFNetworkingMixin",

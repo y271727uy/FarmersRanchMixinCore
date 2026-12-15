@@ -54,6 +54,7 @@ public class FRMCMod {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     public FRMCMod() {
+        logForgeTurboReports();
         FRMCConfigPaths.ensureDirectory();
         AiGuidanceLogInjector.injectOnce();
         FRMCConfigPaths.ensureMusicListFile();
@@ -86,6 +87,7 @@ public class FRMCMod {
         EntityRenderDiagnosticsConfig.load();
 
         var modEventBus = MooncakeDelightCroptopiaIntegration.getModEventBus();
+        modEventBus.addListener(FRMCMod::closeForgeTurboEventHook);
         AreaCacheDiagnostics.register(modEventBus);
         com.y271727uy.FRMC.integration.alexsmobs.CreeperPredatorTracker.register();
         com.y271727uy.FRMC.integration.alexsmobs.AlexsMobsLevelMapRelease.register();
@@ -95,6 +97,7 @@ public class FRMCMod {
         com.y271727uy.FRMC.integration.ftbquests.FtbQuestsServerRelease.register();
         com.y271727uy.FRMC.capability.leak.GhostPlayerSweeper.register();
         com.y271727uy.FRMC.capability.worldgen.BiomeLookupDiagnostics.register();
+        com.y271727uy.FRMC.integration.jasione.JasioneSnapshotGuard.register(modEventBus);
         MooncakeDelightCroptopiaIntegration.registerListeners(modEventBus);
         ManorsBountyIntegration.register(modEventBus);
         MinecraftForge.EVENT_BUS.register(VineryGrapejuiceTooltip.class);
@@ -148,5 +151,39 @@ public class FRMCMod {
         }
 
         LOGGER.info("FRMC mod initialized");
+    }
+
+    /**
+     * ForgeTurbo 的 javaagent 核心在 log4j 之外运行，晚于语言提供器阶段的统计（如建模块层时的 Jar.getPackages）
+     * 以 forgeturbo.report.* 系统属性留下，这里写进日志后删除。
+     */
+    /**
+     * mod 加载完成：关闭 ForgeTurbo 的事件监听器快速路径（之后零星的注册走 Forge 原逻辑），并把统计写进日志。
+     * 钩子约定：以 (null, null) 调用即关闭并返回统计字符串。
+     */
+    private static void closeForgeTurboEventHook(net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent event) {
+        try {
+            Object hook = System.getProperties().get("forgeturbo.hook.eventbus.createWrapper");
+            if (hook instanceof java.util.function.BiFunction<?, ?, ?> function) {
+                @SuppressWarnings("unchecked")
+                Object report = ((java.util.function.BiFunction<Object, Object, Object>) function).apply(null, null);
+                LOGGER.info("[ForgeTurbo] {}", report);
+            }
+        } catch (Throwable ignored) {
+            // 统计而已
+        }
+    }
+
+    private static void logForgeTurboReports() {
+        try {
+            for (String key : System.getProperties().stringPropertyNames()) {
+                if (key.startsWith("forgeturbo.report.")) {
+                    LOGGER.info("[ForgeTurbo] {}", System.getProperty(key));
+                    System.clearProperty(key);
+                }
+            }
+        } catch (Throwable ignored) {
+            // 统计而已
+        }
     }
 }

@@ -2,8 +2,6 @@ package com.y271727uy.FRMC.mixin.constancy;
 
 import com.y271727uy.FRMC.integration.constancy.ConstancyModernFixIntegration;
 import me.pepperbell.continuity.client.resource.ModelWrappingHandler;
-import net.minecraft.world.level.block.state.BlockState;
-import com.google.common.collect.ImmutableSet;
 import net.minecraftforge.client.event.ModelEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,12 +13,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(value = ModelWrappingHandler.class, remap = false)
 public abstract class ModelWrappingHandlerMixin {
+    // 不取构造参数：Constancy 0.1.1 是 (boolean, boolean, ImmutableSet)，新版改成了 (boolean, boolean, List)
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void frmc$registerModernFixIntegration(
-            boolean wrapCtm,
-            boolean wrapEmissive,
-            ImmutableSet<BlockState> ctmAffectedStates,
-            CallbackInfo ci) {
+    private void frmc$registerModernFixIntegration(CallbackInfo ci) {
         ConstancyModernFixIntegration.register();
     }
 

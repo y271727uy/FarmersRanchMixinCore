@@ -1,5 +1,6 @@
 package com.y271727uy.FRMC.bootstrap;
 
+import com.bawnorton.mixinsquared.canceller.MixinCancellerRegistrar;
 import com.y271727uy.FRMC.mixin.mixinsquared.braziliandelight.BrazilianDelightCookingPotMixinSquared;
 import com.y271727uy.FRMC.mixin.mixinsquared.delighto_flight.VillagerComfortMixinSquared;
 import com.y271727uy.FRMC.mixin.mixinsquared.manors_bounty.PoisonEffectMixinSquared;
@@ -20,5 +21,8 @@ public final class MixinsquaredBootstrap {
         BrazilianDelightCookingPotMixinSquared.register();
         MixinProgramCancellableGuard.register();
         GeoRendererMixinSquared.register();
+        // Remove the search field offset and style button together. Keep SodiumOptionsGUIMixin for page registration and routing.
+        MixinCancellerRegistrar.register((targets, mixin) ->
+                "me.srrapero720.chloride.mixins.impl.sodium.VideoSettingsScreenMixin".equals(mixin));
     }
 }

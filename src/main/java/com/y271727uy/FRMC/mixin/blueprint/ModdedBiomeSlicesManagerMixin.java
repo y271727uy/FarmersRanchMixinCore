@@ -17,7 +17,7 @@ import java.util.List;
 
 /**
  *我他妈早晚给这个傻逼来一个overwiter
- */
+ **/
 @Mixin(targets = "com.teamabnormals.blueprint.common.world.modification.ModdedBiomeSlicesManager", remap = false)
 public abstract class ModdedBiomeSlicesManagerMixin {
     private static final Logger FRMC$LOGGER = LogUtils.getLogger();

@@ -1,10 +1,12 @@
 package com.y271727uy.FRMC.integration.embeddium;
 
 import com.y271727uy.FRMC.config.FRMCMixinLoadConfig;
+import com.y271727uy.FRMC.integration.embeddium.EmbeddiumPortConfig.AccentColor;
 import me.jellysquid.mods.sodium.client.gui.options.Option;
 import me.jellysquid.mods.sodium.client.gui.options.OptionGroup;
 import me.jellysquid.mods.sodium.client.gui.options.OptionImpact;
 import me.jellysquid.mods.sodium.client.gui.options.OptionImpl;
+import me.jellysquid.mods.sodium.client.gui.options.control.CyclingControl;
 import me.jellysquid.mods.sodium.client.gui.options.control.SliderControl;
 import me.jellysquid.mods.sodium.client.gui.options.control.TickBoxControl;
 import me.jellysquid.mods.sodium.client.gui.options.storage.OptionStorage;
@@ -15,6 +17,8 @@ import org.embeddedt.embeddium.api.OptionPageConstructionEvent;
 import org.embeddedt.embeddium.client.gui.options.StandardOptions;
 
 import javax.annotation.Nullable;
+import java.util.Arrays;
+import java.util.Locale;
 
 /**
  * 把 {@link EmbeddiumPortConfig} 的开关接进 Embeddium 自己的视频设置界面：
@@ -55,6 +59,7 @@ public final class EmbeddiumPortOptions {
             group = group("visual",
                 toggle("fade.RenderRegionMixin", "chunk_fade_in", EmbeddiumPortConfig.CHUNK_FADE_IN, OptionImpact.LOW),
                 toggle("gui.ControlElementMixin", "gui_animations", EmbeddiumPortConfig.GUI_ANIMATIONS, null),
+                accentColor(),
                 shadowInterval());
         } else if (event.getId().matches(StandardOptions.Pages.PERFORMANCE)) {
             group = group("performance",
@@ -83,6 +88,27 @@ public final class EmbeddiumPortOptions {
             }
         }
         return any ? builder.build() : null;
+    }
+
+    @Nullable
+    private static Option<?> accentColor() {
+        if (!FRMCMixinLoadConfig.isIntegrationEnabled(MIXIN_PACKAGE + "gui.AccentColorMixin")) {
+            return null;
+        }
+
+        String key = "frmc.embeddium.options.accent_color.";
+        Component[] names = Arrays.stream(AccentColor.values())
+            .map(color -> Component.translatable(key + color.name().toLowerCase(Locale.ROOT))
+                .withStyle(style -> style.withColor(color.argb & 0xFFFFFF)))
+            .toArray(Component[]::new);
+        return OptionImpl.createBuilder(AccentColor.class, STORAGE)
+            .setId(new ResourceLocation("frmc", "embeddium_accent_color"))
+            .setName(Component.translatable(key + "name"))
+            .setTooltip(Component.translatable(key + "tooltip"))
+            .setControl(option -> new CyclingControl<>(option, AccentColor.class, names))
+            .setBinding((storage, color) -> EmbeddiumPortConfig.ACCENT_COLOR.set(color),
+                storage -> EmbeddiumPortConfig.ACCENT_COLOR.get())
+            .build();
     }
 
     @Nullable

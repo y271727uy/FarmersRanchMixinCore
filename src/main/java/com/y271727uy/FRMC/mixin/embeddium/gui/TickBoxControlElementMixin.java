@@ -1,12 +1,12 @@
 package com.y271727uy.FRMC.mixin.embeddium.gui;
 
+import com.y271727uy.FRMC.integration.embeddium.EmbeddiumPortConfig;
 import com.y271727uy.FRMC.integration.embeddium.gui.GuiAnimation;
 import me.jellysquid.mods.sodium.client.gui.options.Option;
 import me.jellysquid.mods.sodium.client.gui.options.control.ControlElement;
 import me.jellysquid.mods.sodium.client.util.Dim2i;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
-import org.embeddedt.embeddium.gui.theme.DefaultColors;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -47,7 +47,7 @@ public abstract class TickBoxControlElementMixin extends ControlElement<Boolean>
         boolean enabled = this.option.isAvailable();
         float filled = this.frmc$tick.towards(this.option.getValue());
         int color = enabled
-            ? GuiAnimation.lerpColor(0xFFFFFFFF, DefaultColors.ELEMENT_ACTIVATED, filled)
+            ? GuiAnimation.lerpColor(0xFFFFFFFF, EmbeddiumPortConfig.accentColor(), filled)
             : 0xFFAAAAAA;
 
         if (filled > 0.0f) {
