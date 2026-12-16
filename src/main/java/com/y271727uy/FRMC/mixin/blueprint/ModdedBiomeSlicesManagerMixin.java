@@ -8,12 +8,16 @@ import net.minecraft.world.level.biome.FeatureSorter;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import net.minecraft.core.HolderSet;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
 /**
  *我他妈早晚给这个傻逼来一个overwiter
@@ -46,30 +50,39 @@ public abstract class ModdedBiomeSlicesManagerMixin {
                 throw cycle;
             }
 
-            List<Holder<Biome>> reduced = new ArrayList<>(biomes);
-            for (int index = 0; index < biomes.size(); index++) {
-                Holder<Biome> removed = reduced.remove(0);
-                try {
-                    List<FeatureSorter.StepFeatureData> result = FeatureSorter.buildFeaturesPerStep(
-                        reduced,
-                        holder -> generator.getBiomeGenerationSettings(holder).features(),
-                        false
-                    );
-                    FRMC$LOGGER.warn(
-                        "Blueprint feature order cycle fallback removed biome source {} from the sorter input",
-                        removed.unwrapKey().map(key -> key.location().toString()).orElse("<unregistered>")
-                    );
-                    cir.setReturnValue(result);
-                    return;
-                } catch (IllegalStateException retry) {
-                    if (!FRMC$isFeatureOrderCycle(retry)) {
-                        throw retry;
-                    }
+            List<FeatureSorter.StepFeatureData> result = FRMC$sortFeatureUnionWithoutCycles(biomes, generator);
+            FRMC$LOGGER.warn(
+                "Blueprint feature order cycle fallback preserved all {} biome sources and their placed features",
+                biomes.size()
+            );
+            cir.setReturnValue(result);
+        }
+    }
+
+    @Unique
+    private static List<FeatureSorter.StepFeatureData> FRMC$sortFeatureUnionWithoutCycles(
+        List<Holder<Biome>> biomes,
+        ChunkGenerator generator
+    ) {
+        List<List<HolderSet<PlacedFeature>>> featuresByBiome = biomes.stream()
+            .map(holder -> generator.getBiomeGenerationSettings(holder).features())
+            .toList();
+        int stepCount = featuresByBiome.stream().mapToInt(List::size).max().orElse(0);
+        List<HolderSet<PlacedFeature>> mergedSteps = new ArrayList<>(stepCount);
+
+        for (int step = 0; step < stepCount; step++) {
+            LinkedHashMap<PlacedFeature, Holder<PlacedFeature>> uniqueFeatures = new LinkedHashMap<>();
+            for (List<HolderSet<PlacedFeature>> biomeFeatures : featuresByBiome) {
+                if (step >= biomeFeatures.size()) continue;
+                for (Holder<PlacedFeature> holder : biomeFeatures.get(step)) {
+                    uniqueFeatures.putIfAbsent(holder.value(), holder);
                 }
             }
-
-            throw cycle;
+            mergedSteps.add(HolderSet.direct(List.copyOf(uniqueFeatures.values())));
         }
+
+        List<List<HolderSet<PlacedFeature>>> cycleFreeInput = List.of(List.copyOf(mergedSteps));
+        return FeatureSorter.buildFeaturesPerStep(cycleFreeInput, ignored -> mergedSteps, false);
     }
 
     private static boolean FRMC$isFeatureOrderCycle(IllegalStateException exception) {
