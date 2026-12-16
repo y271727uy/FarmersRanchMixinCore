@@ -15,7 +15,6 @@ import com.y271727uy.FRMC.config.Config;
 import com.y271727uy.FRMC.capability.entity.manager.entityactivity.EntityActivityManager;
 import com.y271727uy.FRMC.config.EntityActivityConfig;
 import com.y271727uy.FRMC.config.MobSpawnRateConfig;
-import com.y271727uy.FRMC.config.SmoothBootConfig;
 import com.y271727uy.FRMC.network.EntityActivityNetwork;
 import com.y271727uy.FRMC.config.OnlineMusicConfig;
 import com.y271727uy.FRMC.config.FRMCConfigPaths;
@@ -66,15 +65,6 @@ public class FRMCMod {
         FRMCConfigPaths.migrateLegacy("frmc-blockchecking.properties");
         FRMCConfigPaths.migrateLegacy("frmc-mixin-blacklist.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, OnlineMusicConfig.SPEC, "frmc/frmc-online-music.toml");
-        SmoothBootConfig smoothBootConfig = SmoothBootConfig.load();
-        System.setProperty("frmc.smoothboot.bootstrapThreads", Integer.toString(smoothBootConfig.threadCount.bootstrap));
-        System.setProperty("frmc.smoothboot.mainThreads", Integer.toString(smoothBootConfig.threadCount.main));
-        System.setProperty("frmc.smoothboot.gamePriority", Integer.toString(smoothBootConfig.threadPriority.game));
-        System.setProperty("frmc.smoothboot.integratedServerPriority", Integer.toString(smoothBootConfig.threadPriority.integratedServer));
-        System.setProperty("frmc.smoothboot.bootstrapPriority", Integer.toString(smoothBootConfig.threadPriority.bootstrap));
-        System.setProperty("frmc.smoothboot.mainPriority", Integer.toString(smoothBootConfig.threadPriority.main));
-        System.setProperty("frmc.smoothboot.ioPriority", Integer.toString(smoothBootConfig.threadPriority.io));
-        System.setProperty("frmc.smoothboot.modLoading", Integer.toString(smoothBootConfig.threadPriority.modLoading));
         ModelGapFixConfig.register();
         com.y271727uy.FRMC.integration.xaero.XaeroPerformanceConfig.register();
         CitadelEmbeddiumConfig.register();
@@ -88,6 +78,7 @@ public class FRMCMod {
 
         var modEventBus = MooncakeDelightCroptopiaIntegration.getModEventBus();
         modEventBus.addListener(FRMCMod::closeForgeTurboEventHook);
+        com.y271727uy.FRMC.integration.forgeturbo.ForgeTurboStartupHooks.register();
         AreaCacheDiagnostics.register(modEventBus);
         com.y271727uy.FRMC.integration.alexsmobs.CreeperPredatorTracker.register();
         com.y271727uy.FRMC.integration.alexsmobs.AlexsMobsLevelMapRelease.register();
@@ -172,6 +163,8 @@ public class FRMCMod {
         } catch (Throwable ignored) {
             // 统计而已
         }
+        // 模块图钩子：各模块层早已建好；撤掉后注入代码改用临时 HashMap，等于原逻辑
+        System.getProperties().remove("forgeturbo.hook.module.makeGraph");
     }
 
     private static void logForgeTurboReports() {

@@ -1,6 +1,8 @@
 package com.y271727uy.FRMC.mixin.touhoulittlemaid;
 
 import com.github.tartaricacid.touhoulittlemaid.client.event.ReloadResourceEvent;
+import com.y271727uy.FRMC.integration.touhoulittlemaid.AnimationParseCache;
+import org.apache.logging.log4j.LogManager;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,7 +26,12 @@ public abstract class ReloadResourceEventMixin {
 
     @Inject(method = "prepare", at = @At("HEAD"))
     private void frmc$loadPacksOffThread(ResourceManager manager, ProfilerFiller profiler, CallbackInfoReturnable<Void> cir) {
-        reloadAllPack();
+        if (Boolean.getBoolean("frmc.disableMaidAnimationCache")) {
+            reloadAllPack();
+            return;
+        }
+        int hits = AnimationParseCache.MAID.duringReload(() -> reloadAllPack());
+        LogManager.getLogger("FRMC").info("TLM: reused {} animation file parses during reload", hits);
     }
 
     @Redirect(method = "apply", at = @At(value = "INVOKE",

@@ -1,9 +1,14 @@
 package com.y271727uy.frmc.forgeturbo;
 
+import com.y271727uy.frmc.forgeturbo.fmlloader.DiscoveryPatch;
+import com.y271727uy.frmc.forgeturbo.fmlloader.JarJarCachePatch;
 import com.y271727uy.frmc.forgeturbo.fmlloader.ModDirDiscovererPatch;
 import com.y271727uy.frmc.forgeturbo.fmlloader.ModDirServicePrecheck;
 import com.y271727uy.frmc.forgeturbo.hook.Hooks;
 import com.y271727uy.frmc.forgeturbo.eventbus.EventWrapperPatch;
+import com.y271727uy.frmc.forgeturbo.jdk.ModuleGraphPatch;
+import com.y271727uy.frmc.forgeturbo.modlauncher.ClassPreload;
+import com.y271727uy.frmc.forgeturbo.profile.StartupProfiler;
 import com.y271727uy.frmc.forgeturbo.mixin.OpcodeNamePatch;
 import com.y271727uy.frmc.forgeturbo.securejarhandler.JarPackagesPatch;
 
@@ -57,13 +62,27 @@ public final class ForgeTurboCore {
      * 单项失败只记日志，不影响其他项和游戏启动。
      */
     private static void installFeatures(Instrumentation inst) {
+        if (enabled("smoothBoot")) install("smoothBoot", () -> SmoothBootPatch.install(inst));
+        if (Boolean.getBoolean("forgeturbo.startupProfile")) {
+            if (enabled("fastConfigLoad")) log("fastConfigLoad: NightConfig opens before serialization; retaining writes, profiling only");
+            install("startupProfile", () -> StartupProfiler.install(inst, gameDir()));
+        }
         if (premain && enabled("modDirPrecheck")) {
             install("modDirPrecheck", () -> {
                 Hooks.register(ModDirServicePrecheck.HOOK_KEY, new ModDirServicePrecheck());
                 inst.addTransformer(new ModDirDiscovererPatch(), false);
             });
         }
+        if (premain && enabled("parallelModDiscovery")) {
+            install("parallelModDiscovery", () -> DiscoveryPatch.install(inst));
+        }
+        if (premain && enabled("jarJarCache")) {
+            install("jarJarCache", () -> inst.addTransformer(new JarJarCachePatch(inst), false));
+        }
         if (enabled("jarPackages")) {
+            if (enabled("resourceIndex")) {
+                install("resourceIndex", () -> com.y271727uy.frmc.forgeturbo.securejarhandler.ResourceIndexPatch.install(inst));
+            }
             install("jarPackages", () -> {
                 try {
                     JarPackagesPatch.install(inst, premain);
@@ -72,6 +91,28 @@ public final class ForgeTurboCore {
                 }
             });
         }
+        if (enabled("classPreload")) {
+            install("classPreload", () -> {
+                try {
+                    ClassPreload.install(inst, gameDir());
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+        }
+        if (enabled("moduleGraph")) {
+            install("moduleGraph", () -> {
+                try {
+                    ModuleGraphPatch.install(inst);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+        }
+        if (enabled("mixinTargetIndex")) {
+            install("mixinTargetIndex", () -> com.y271727uy.frmc.forgeturbo.mixin.MixinIndexPatch.install(inst));
+        }
+
         if (enabled("mixinOpcodeName")) {
             install("mixinOpcodeName", () -> {
                 try {

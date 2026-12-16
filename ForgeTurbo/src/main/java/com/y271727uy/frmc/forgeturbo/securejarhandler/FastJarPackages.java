@@ -84,6 +84,10 @@ public final class FastJarPackages implements Function<Object, Object> {
         }
         @SuppressWarnings("unchecked")
         BiPredicate<String, String> f = (BiPredicate<String, String>) pathFilter;
+        Object hook = System.getProperties().get(ResourceIndex.KEY);
+        if (hook instanceof ResourceIndex index && fs instanceof java.nio.file.FileSystem view) {
+            return readPackages(path, f, index, view);
+        }
         return readPackages(path, f);
     }
 
@@ -93,6 +97,13 @@ public final class FastJarPackages implements Function<Object, Object> {
 
     /** 与原实现等价：非 META-INF 下、以 .class 结尾的普通文件的父目录，转成点号；根目录的 class 不算。 */
     static Set<String> readPackages(Path jar, BiPredicate<String, String> pathFilter) {
+        return readPackages(jar, pathFilter, null, null);
+    }
+
+    private static Set<String> readPackages(Path jar, BiPredicate<String,String> pathFilter,
+                                            ResourceIndex index, java.nio.file.FileSystem view) {
+        ResourceIndex.Inventory inventory = index == null ? null : new ResourceIndex.Inventory();
+        long elapsed = 0;
         Set<String> packages = new HashSet<>();
         PathFilterCheck visible = new PathFilterCheck(jar, pathFilter);
         try (ZipFile zip = new ZipFile(jar.toFile())) {
@@ -101,6 +112,11 @@ public final class FastJarPackages implements Function<Object, Object> {
                 String name = entries.nextElement().getName();
                 if (!isPlain(name)) {
                     return null;
+                }
+                if (inventory != null) {
+                    long before = System.nanoTime();
+                    inventory.add(name);
+                    elapsed += System.nanoTime() - before;
                 }
                 if (name.endsWith("/") || !name.endsWith(".class")) {
                     continue;
@@ -115,6 +131,7 @@ public final class FastJarPackages implements Function<Object, Object> {
             // 打不开、编码不对等：交回原实现，由它按原样处理或报错
             return null;
         }
+        if (inventory != null) index.publish(view, inventory, jar, pathFilter, elapsed);
         return packages;
     }
 

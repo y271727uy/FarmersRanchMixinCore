@@ -22,7 +22,7 @@ public abstract class SyncTextureDataMixin {
     )
     private CompletableFuture<?> frmc$refreshCreativeTabsAfterSpeciesSync(NetworkEvent.Context context, Runnable syncTask, Operation<CompletableFuture<?>> original) {
         return original.call(context, (Runnable) () -> {
-            syncTask.run();
+            com.y271727uy.FRMC.integration.untamed_wilds.SpeciesDataAccess.applySync(syncTask);
             UntamedWildsCreativeTabRefresh.markSpeciesSyncReceived();
         });
     }

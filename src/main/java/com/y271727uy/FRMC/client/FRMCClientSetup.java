@@ -21,6 +21,7 @@ public final class FRMCClientSetup {
 
     public static void register(IEventBus modEventBus) {
         ContentPackRegistry.load();
+        com.y271727uy.FRMC.integration.forgeturbo.client.ForgeTurboClientHooks.register();
         ClientBlockCheckingNetworkHandler.register();
         modEventBus.addListener(XaeroIntegrationBootstrap::onClientSetup);
         if (StructureTitleClientGate.isAvailable()) {

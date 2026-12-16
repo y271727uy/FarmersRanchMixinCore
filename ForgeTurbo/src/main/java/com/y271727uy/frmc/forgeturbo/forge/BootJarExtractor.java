@@ -42,6 +42,7 @@ public final class BootJarExtractor implements IModLanguageProvider {
         if (!RAN.compareAndSet(false, true)) {
             return;
         }
+        System.getProperties().remove(Hooks.PREFIX + "fml.jarJarCache");
         logReports();
         if (Boolean.getBoolean(BootContract.PROP_DISABLE)) {
             LOGGER.info("ForgeTurbo disabled by -D{}=true", BootContract.PROP_DISABLE);

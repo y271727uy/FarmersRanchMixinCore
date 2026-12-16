@@ -43,6 +43,8 @@ configurations {
 // transitive = false：只需要这几个 jar 的 API，不拉它们的整棵依赖树。
 dependencies {
     forgeTurboBoot project(':ForgeTurboBoot')
+    compileOnly 'com.google.code.gson:gson:2.10'
+    testImplementation 'com.google.code.gson:gson:2.10'
 
     compileOnly('net.minecraftforge:fmlloader:1.20.1-47.4.29') { transitive = false }
     compileOnly('net.minecraftforge:forgespi:7.0.1') { transitive = false }
@@ -51,9 +53,14 @@ dependencies {
     compileOnly('org.apache.logging.log4j:log4j-api:2.19.0') { transitive = false }
     // 运行时用游戏自带的 ASM（47.4.29 是 9.9.1，在 -p 模块路径上）
     compileOnly('org.ow2.asm:asm:9.9.1') { transitive = false }
+    compileOnly('org.ow2.asm:asm-tree:9.9.1') { transitive = false }
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // ASM 校验 JarInJarDependencyLocator 的方法签名所需，仅在测试进程加载。
+    testRuntimeOnly('com.google.guava:guava:31.1-jre') { transitive = false }
+    testRuntimeOnly('net.minecraftforge:JarJarSelector:0.3.19') { transitive = false }
+    testRuntimeOnly('org.apache.maven:maven-artifact:3.8.5') { transitive = false }
     testImplementation('org.ow2.asm:asm:9.9.1') { transitive = false }
     testImplementation('org.ow2.asm:asm-tree:9.9.1') { transitive = false }
     testImplementation('org.ow2.asm:asm-analysis:9.9.1') { transitive = false }
