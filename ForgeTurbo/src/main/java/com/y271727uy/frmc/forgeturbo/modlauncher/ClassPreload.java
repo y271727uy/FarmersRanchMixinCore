@@ -23,27 +23,32 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
- * 类预加载：主线程从“启动目标”到标题界面要串行加载几万个游戏类（变换 + 定义），占关键路径十几秒。
+ * 类预加载：主线程从“启动目标”到标题界面要串行加载数万个游戏类，占关键路径显著时间。
  * <p>
- * 记录：没有可用列表时，记下主线程上由游戏类加载器（ModLauncher 的 TransformingClassLoader）首次定义的类名（按顺序），
- * 到标题界面（FRMC 调停止钩子）或超时为止，写入 {@code <gameDir>/.forgeturbo/preload-classes.txt}，兼容旧版指纹头，跨设备直接使用。
- * <p>
- * 预加载：分阶段模式等待 Forge 模组构造线程出现，且主线程已确认 Mixin DEFAULT 就绪，
- * 由后台线程按列表顺序 {@code Class.forName(name, false, 游戏类加载器)}：只加载、不初始化，静态初始化顺序不变。
- * 不并行修改 Mixin 状态。预加载与正常加载可能竞争 Mixin 锁，保留死锁检测。
- * <p>
- * 停止条件：列表跑完、停止钩子、Mixin 已注册配置数变化（防止晚注册的配置漏掉已提前加载的类）、
- * 任何不是“类不存在”的加载错误（之后主线程会按原样再加载一次、照原样报错）。
+ * 默认使用 <b>direct（无锁直定义）</b> 模式：
+ * <ul>
+ *   <li>通过 {@link ModLauncherBridge} 利用 {@code Instrumentation.redefineModule}（跨 Java 17~25+ 零 Unsafe 警告）
+ *       绑定 SJH 与 {@code ClassLoader.defineClass}，在主线程冻结 ModLauncher / Forge / Mixin / Connector 快照；</li>
+ *   <li>后台线程只定义已证明无任何变换器修改的字节码，父类型递归优先 + 延迟队列，绝不进入 Mixin 全局锁，
+ *       从构造上消除死锁与主线程抢锁；</li>
+ *   <li>支持 Sinytra Connector（自动排除虚拟模块、带 {@code pathFilter} 的重映射模块、{@code net.minecraft.} 前缀与
+ *       {@code LenientRuntimeEnumExtender}）；</li>
+ *   <li>内置连续不完整启动熔断标记、Zip Central Directory 内容指纹与定期/高失效率自动重录。</li>
+ * </ul>
+ * 可通过 {@code -Dforgeturbo.classPreload.mode=legacy} 切回旧版 {@code Class.forName} 预加载模式。
  */
 public final class ClassPreload implements ClassFileTransformer {
     public static final String STOP_HOOK_KEY = Hooks.PREFIX + "classPreload.stop";
     static final String GAME_LOADER = "cpw.mods.modlauncher.TransformingClassLoader";
+    static final String SJH_DEFINE_CLASS = "cpw.mods.cl.ModuleClassLoader";
+    static final String SJH_DEFINE_METHOD = "readerToClass";
     static final String HEADER = "# ForgeTurbo class preload list v1";
     static final String FINGERPRINT = "fingerprint=";
     private static final int MAX_RECORDED = 200_000;
     private static final long MAX_RECORD_NANOS = TimeUnit.MINUTES.toNanos(5);
 
     private final Path file;
+    private final Path stateDir;
     private final Path disabledMarker;
     private final String loaderName;
     private final String mainName;
@@ -54,21 +59,44 @@ public final class ClassPreload implements ClassFileTransformer {
 
     /** 栈上出现这个类的帧 = 正在变换另一个类（嵌套加载）。 */
     String transformerFrame = "cpw.mods.modlauncher.ClassTransformer";
-    /** 能否开始预加载：Mixin 没有未访问（未选择）的配置。 */
-    java.util.function.Predicate<ClassLoader> readyCheck = ClassPreload::mixinSelected;
+    /** 能否开始预加载：Mixin 已在 DEFAULT 环境完成配置选择。 */
+    java.util.function.Predicate<ClassLoader> readyCheck = this::mixinSelected;
+    /** 可测试注入：Direct 模式创建后台引擎。 */
+    DirectBackendFactory directBackendFactory = (inst, loader, plan) -> ModLauncherBridge.bindAndSnapshot(inst, loader, plan);
+
+    @FunctionalInterface
+    interface DirectBackendFactory {
+        ModLauncherBridge.BindOutcome create(Instrumentation inst, ClassLoader loader, List<String> plan);
+    }
+
     private final AtomicInteger skippedNested = new AtomicInteger();
+    private final AtomicInteger skippedNonOwnDefine = new AtomicInteger();
     private volatile boolean started;
     private boolean staged;
+    private boolean directMode;
+    private boolean persistState;
+    private boolean requireSjhDefineFrame;
+    private PreloadState.JarSetFingerprint jarFingerprint;
+    private PreloadState.LaunchState launchState;
+    private int uncleanStreak;
+    private int configuredStopSeconds;
     private volatile boolean ready;
     private volatile boolean construct;
     private volatile Instrumentation owner;
+    private volatile DirectPreloadWorker directWorker;
+    private volatile String directSummary;
     private final AtomicInteger early = new AtomicInteger();
     private final AtomicInteger contended = new AtomicInteger();
     private final AtomicInteger samples = new AtomicInteger();
     private volatile long firstDefine;
 
     ClassPreload staged(boolean enabled) {
-        staged = enabled;
+        this.staged = enabled;
+        return this;
+    }
+
+    ClassPreload direct(boolean enabled) {
+        this.directMode = enabled;
         return this;
     }
 
@@ -89,6 +117,7 @@ public final class ClassPreload implements ClassFileTransformer {
     ClassPreload(Path file, String fingerprint, List<String> planned, String planState, int threads,
                  String loaderName, String mainName) {
         this.file = file;
+        this.stateDir = file.getParent();
         this.disabledMarker = file.resolveSibling("preload-disabled.txt");
         this.loaderName = loaderName;
         this.mainName = mainName;
@@ -104,25 +133,99 @@ public final class ClassPreload implements ClassFileTransformer {
             ForgeTurboCore.log("classPreload: no game dir, skipped");
             return;
         }
-        Path file = gameDir.resolve(".forgeturbo").resolve("preload-classes.txt");
+        Path stateDir = gameDir.resolve(".forgeturbo");
+        Path file = stateDir.resolve("preload-classes.txt");
         Path marker = file.resolveSibling("preload-disabled.txt");
         if (Files.exists(marker)) {
             ForgeTurboCore.log("classPreload: disabled by " + marker + " (written after a deadlock; delete it to retry)");
             return;
         }
-        boolean staged = !"false".equalsIgnoreCase(System.getProperty("forgeturbo.classPreload.staged"));
-        // The list is a portable hint. Ignore legacy fingerprint headers, even across JVMs and mod updates.
-        String fingerprint = "portable";
-        List<String> planned = readPlan(file);
-        String state = planned == null ? "no usable list, recording" : "list ok (" + planned.size() + " classes, portable)";
-        int threads = Math.max(1, Math.min(4, Integer.getInteger("forgeturbo.classPreload.threads", staged ? 1 : 2)));
-        ClassPreload preload = new ClassPreload(file, fingerprint, planned, state, threads, GAME_LOADER, "main");
+
+        String mode = System.getProperty("forgeturbo.classPreload.mode", "direct").trim().toLowerCase(Locale.ROOT);
+        boolean direct = !"legacy".equals(mode);
+
+        int threads = resolveThreadCount(direct);
+        if (threads <= 0) {
+            ForgeTurboCore.log("classPreload: off (available CPUs=" + Runtime.getRuntime().availableProcessors() + " < 4)");
+            return;
+        }
+
+        boolean portableMode = Boolean.getBoolean("forgeturbo.classPreload.portable");
+        int recordEvery = Math.max(0, Integer.getInteger("forgeturbo.classPreload.recordEvery", PreloadState.DEFAULT_RECORD_EVERY));
+        int stopSeconds = Integer.getInteger("forgeturbo.classPreload.stopSeconds", 0);
+
+        List<Path> modJars = listModJars(gameDir.resolve("mods"));
+        PreloadState.JarSetFingerprint jarFp = PreloadState.JarSetFingerprint.capture(modJars, stateDir);
+        String currentFp = portableMode ? "portable" : jarFp.digest();
+
+        // 连续 2 次不完整启动自动熔断（仅针对当前 mod 集合指纹）
+        int streak = PreloadState.uncleanStreak(stateDir, currentFp);
+        if (streak >= PreloadState.UNCLEAN_LIMIT) {
+            ForgeTurboCore.log("classPreload: off after " + streak
+                    + " incomplete launches in a row (delete " + stateDir.resolve(PreloadState.RUNNING_MARKER)
+                    + " or update mods to retry)");
+            return;
+        }
+
+        PreloadState.LaunchState launchState = PreloadState.readLaunchState(stateDir);
+        PlanRead read = readPlanWithHeader(file);
+        List<String> planned = null;
+        String stateDesc;
+        if (read == null) {
+            stateDesc = "no usable list, recording";
+        } else if (portableMode || read.portable) {
+            planned = read.names;
+            currentFp = "portable";
+            stateDesc = "list ok (" + planned.size() + " classes, portable)";
+        } else if (!currentFp.equals(read.fingerprint)) {
+            stateDesc = "mod set changed, re-recording";
+        } else if (launchState.shouldReRecord(currentFp, recordEvery)) {
+            stateDesc = launchState.staleLastReplay
+                    ? "previous list mostly stale, re-recording"
+                    : "periodic refresh (" + launchState.launchesSinceRecord + " launches), re-recording";
+        } else {
+            planned = read.names;
+            stateDesc = "list ok (" + planned.size() + " classes)";
+        }
+
+        boolean staged = !direct && !"false".equalsIgnoreCase(System.getProperty("forgeturbo.classPreload.staged"));
+        ClassPreload preload = new ClassPreload(file, currentFp, planned, stateDesc, threads, GAME_LOADER, "main");
+        preload.direct(direct);
         preload.staged(staged);
+        preload.persistState = true;
+        preload.requireSjhDefineFrame = direct;
+        preload.jarFingerprint = jarFp;
+        preload.launchState = launchState;
+        preload.uncleanStreak = streak;
+        preload.configuredStopSeconds = stopSeconds;
         preload.owner = inst;
-        state += ", staged=" + staged + ", threads=" + threads;
+
+        String info = stateDesc + ", mode=" + (direct ? "direct" : "legacy")
+                + (direct ? "" : ", staged=" + staged)
+                + ", threads=" + threads;
         Hooks.register(STOP_HOOK_KEY, (Supplier<String>) () -> preload.finish("stop hook (title screen / server started)"));
         inst.addTransformer(preload, false);
-        ForgeTurboCore.log("classPreload: " + state);
+        ForgeTurboCore.log("classPreload: " + info);
+    }
+
+    private static int resolveThreadCount(boolean direct) {
+        String raw = System.getProperty("forgeturbo.classPreload.threads");
+        if (raw != null && !raw.isBlank()) {
+            try {
+                int v = Integer.parseInt(raw.trim());
+                return Math.max(0, Math.min(4, v));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        if (!direct) {
+            boolean staged = !"false".equalsIgnoreCase(System.getProperty("forgeturbo.classPreload.staged"));
+            return staged ? 1 : 2;
+        }
+        int cpus = Runtime.getRuntime().availableProcessors();
+        if (cpus < 4) {
+            return 0;
+        }
+        return cpus < 8 ? 1 : 2;
     }
 
     @Override
@@ -138,16 +241,24 @@ public final class ClassPreload implements ClassFileTransformer {
             }
             begin(current, loader);
         }
-        if (loader != gameLoader) return null;
+        if (loader != gameLoader) {
+            return null;
+        }
         boolean main = current == mainThread;
-        if (main) mainDefined.incrementAndGet();
+        if (main) {
+            mainDefined.incrementAndGet();
+        }
         if (staged && !construct) {
             if (main) {
                 early.incrementAndGet();
-                if (planned != null && !ready && !nestedInTransform()) ready = readyCheck.test(loader);
+                if (planned != null && !ready && !nestedInTransform()) {
+                    ready = readyCheck.test(loader);
+                }
                 return null;
             }
-            if (!current.getName().startsWith("modloading-worker-") || nestedInTransform()) return null;
+            if (!current.getName().startsWith("modloading-worker-") || nestedInTransform()) {
+                return null;
+            }
             construct = true;
         }
         if (!started && planned != null && !planned.isEmpty() && !stopped
@@ -155,12 +266,16 @@ public final class ClassPreload implements ClassFileTransformer {
                 && !nestedInTransform() && (main ? readyCheck.test(loader) : ready)) {
             startPreload(loader);
         }
-        if (!main) return null;
+        if (!main) {
+            return null;
+        }
         if (recording && keep(className)) {
             if (nestedInTransform()) {
-                // 在另一个类的变换（Mixin 全局锁、coremod 等）里加载的类：以后主线程会在锁内需要它，
-                // 后台线程若同时持有它的加载锁、又等 Mixin 锁，就会死锁。不预加载这种类。
                 skippedNested.incrementAndGet();
+                return null;
+            }
+            if (requireSjhDefineFrame && !inSjhReaderToClass()) {
+                skippedNonOwnDefine.incrementAndGet();
                 return null;
             }
             boolean full;
@@ -169,7 +284,6 @@ public final class ClassPreload implements ClassFileTransformer {
                 full = recorded.size() >= MAX_RECORDED;
             }
             if (full || System.nanoTime() - startNanos > MAX_RECORD_NANOS) {
-                // 不在类定义回调里做文件 I/O
                 Thread writer = new Thread(() -> finish(full ? "record limit" : "record timeout"), "ForgeTurbo-PreloadWriter");
                 writer.setDaemon(true);
                 recording = false;
@@ -191,8 +305,9 @@ public final class ClassPreload implements ClassFileTransformer {
     }
 
     /**
-     * 由已确认就绪的主线程或首次非嵌套的模组构造回调启动。
-     * Mixin 首次处理类时在锁内选择配置并加载各配置的插件类；若后台线程先进入，就会和加载同一插件类的线程互相等待。
+     * 启动后台预加载：
+     * - direct 模式：在主线程冻结 ModLauncher/SJH/Mixin/Forge/Connector 快照并启动无锁直定义线程，同时卸载本 transformer；
+     * - legacy 模式：启动旧版 {@code Class.forName} 后台线程与死锁 watchdog。
      */
     private synchronized void startPreload(ClassLoader loader) {
         if (started || stopped) {
@@ -200,26 +315,67 @@ public final class ClassPreload implements ClassFileTransformer {
         }
         started = true;
         startNanos = System.nanoTime();
-        {
-            int configs = mixinConfigCount(loader);
-            for (int i = 0; i < threads; i++) {
-                Thread t = new Thread(() -> preloadLoop(configs), "ForgeTurbo-Preload-" + i);
-                t.setDaemon(true);
-                t.setContextClassLoader(loader);
-                running.incrementAndGet();
-                t.start();
+
+        if (directMode) {
+            startDirectPreload(loader);
+            return;
+        }
+
+        if (persistState) {
+            PreloadState.markRunning(stateDir, fingerprint, uncleanStreak + 1);
+        }
+        int configs = mixinConfigCount(loader);
+        for (int i = 0; i < threads; i++) {
+            Thread t = new Thread(() -> preloadLoop(configs), "ForgeTurbo-Preload-" + i);
+            t.setDaemon(true);
+            t.setContextClassLoader(loader);
+            running.incrementAndGet();
+            t.start();
+        }
+        Thread watchdog = new Thread(this::watchdog, "ForgeTurbo-PreloadWatchdog");
+        watchdog.setDaemon(true);
+        watchdog.start();
+    }
+
+    private void startDirectPreload(ClassLoader loader) {
+        ModLauncherBridge.BindOutcome outcome = directBackendFactory.create(owner, loader, planned);
+        if (outcome == null || outcome.bridge == null) {
+            String reason = outcome == null ? "bridge unavailable" : outcome.refusalReason;
+            stop("direct off (" + reason + ")");
+            detachTransformer();
+            ForgeTurboCore.log("classPreload: direct mode off (" + reason + "); game launch unaffected");
+            return;
+        }
+        ModLauncherBridge bridge = outcome.bridge;
+        directSummary = bridge.summary;
+        bridge.prewarmOnMain();
+
+        long prevMillis = launchState != null ? launchState.recordedStartupMillis : 0L;
+        long capSeconds = PreloadState.computeCapSeconds(configuredStopSeconds, prevMillis);
+        long deadline = startNanos + TimeUnit.SECONDS.toNanos(capSeconds);
+
+        if (persistState) {
+            PreloadState.markRunning(stateDir, fingerprint, uncleanStreak + 1);
+        }
+        DirectPreloadWorker worker = new DirectPreloadWorker(bridge, planned.toArray(new String[0]), threads, deadline);
+        directWorker = worker;
+        worker.start();
+        // Direct 模式启动后主线程无需再进入本 transformer
+        detachTransformer();
+        ForgeTurboCore.log("classPreload: direct started (" + bridge.summary + ", cap=" + capSeconds + "s, threads=" + threads + ")");
+    }
+
+    private void detachTransformer() {
+        Instrumentation reg = owner;
+        owner = null;
+        if (reg != null) {
+            try {
+                reg.removeTransformer(this);
+            } catch (RuntimeException ignored) {
             }
-            Thread watchdog = new Thread(this::watchdog, "ForgeTurbo-PreloadWatchdog");
-            watchdog.setDaemon(true);
-            watchdog.start();
         }
     }
 
-    /**
-     * Mixin 的 applyMixins 是全局锁，且在类加载锁之内进入；若某个扩展/插件在锁内又加载游戏类，
-     * 与并发加载的线程就可能锁顺序相反而死锁（原版并行构造阶段同样存在此风险）。死锁无法解开，
-     * 这里只做到：记录线程栈，并写禁用标记，下次启动不再预加载。
-     */
     private void watchdog() {
         try {
             java.lang.management.ThreadMXBean mx = java.lang.management.ManagementFactory.getThreadMXBean();
@@ -245,7 +401,6 @@ public final class ClassPreload implements ClassFileTransformer {
                         Files.createDirectories(disabledMarker.getParent());
                         Files.writeString(disabledMarker, text, StandardCharsets.UTF_8);
                     } catch (IOException ignored) {
-                        // 日志里已有
                     }
                     return;
                 }
@@ -255,18 +410,20 @@ public final class ClassPreload implements ClassFileTransformer {
         }
     }
 
-    // Observe only direct monitor contention. Never enable VM-wide contention timing.
     private void sampleContention() {
         try {
             var info = java.lang.management.ManagementFactory.getThreadMXBean().getThreadInfo(mainThread.getId());
-            if (info == null) return;
+            if (info == null) {
+                return;
+            }
             samples.incrementAndGet();
             String holder = info.getLockOwnerName();
             if (info.getThreadState() == Thread.State.BLOCKED && holder != null && holder.startsWith("ForgeTurbo-Preload-")) {
                 contended.incrementAndGet();
                 java.util.concurrent.locks.LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(2));
             }
-        } catch (RuntimeException | LinkageError ignored) { /* optional diagnostics */ }
+        } catch (RuntimeException | LinkageError ignored) {
+        }
     }
 
     private void preloadLoop(int mixinConfigs) {
@@ -281,8 +438,12 @@ public final class ClassPreload implements ClassFileTransformer {
                     stop("mixin configs changed after preload start (" + mixinConfigs + " -> " + mixinConfigCount(loader) + ")");
                     break;
                 }
-                if (staged && (i & 63) == 0) sampleContention();
-                if (stopped) break;
+                if (staged && (i & 63) == 0) {
+                    sampleContention();
+                }
+                if (stopped) {
+                    break;
+                }
                 String name = planned.get(i);
                 try {
                     Class.forName(name, false, loader);
@@ -310,7 +471,18 @@ public final class ClassPreload implements ClassFileTransformer {
     /** 测试用：等预加载线程全部结束。 */
     boolean awaitPreload(long millis) throws InterruptedException {
         long end = System.currentTimeMillis() + millis;
-        while (running.get() > 0 || (planned != null && !started)) {
+        while (planned != null && !started && !stopped) {
+            if (System.currentTimeMillis() > end) {
+                return false;
+            }
+            Thread.sleep(5);
+        }
+        DirectPreloadWorker dw = directWorker;
+        if (dw != null) {
+            long left = Math.max(1L, end - System.currentTimeMillis());
+            return dw.awaitFinished(left);
+        }
+        while (running.get() > 0) {
             if (System.currentTimeMillis() > end) {
                 return false;
             }
@@ -320,15 +492,21 @@ public final class ClassPreload implements ClassFileTransformer {
     }
 
     String stopReason() {
+        DirectPreloadWorker dw = directWorker;
+        if (dw != null) {
+            return dw.stopReasonText();
+        }
         return stopReason;
     }
 
     int preloadedCount() {
-        return preloaded.get();
+        DirectPreloadWorker dw = directWorker;
+        return dw != null ? dw.defined.get() : preloaded.get();
     }
 
     int missingCount() {
-        return missing.get();
+        DirectPreloadWorker dw = directWorker;
+        return dw != null ? dw.stale.get() : missing.get();
     }
 
     private void stop(String reason) {
@@ -338,11 +516,18 @@ public final class ClassPreload implements ClassFileTransformer {
         }
     }
 
-    /** 停止预加载和记录；需要时写列表。可重复调用，返回统计。 */
+    /** 停止预加载和记录；需要时写列表并更新状态。可重复调用，返回统计。 */
     synchronized String finish(String reason) {
         boolean wasRecording = planned == null && (recording || !stopped);
         stop(reason);
         recording = false;
+        DirectPreloadWorker dw = directWorker;
+        if (dw != null) {
+            dw.requestStop(DirectPreloadWorker.STOP_HOOK);
+        }
+        long finishedNanos = System.nanoTime();
+        long startupMillis = firstDefine != 0L ? TimeUnit.NANOSECONDS.toMillis(finishedNanos - firstDefine) : 0L;
+
         String written = "";
         if (wasRecording && mainThread != null) {
             List<String> copy;
@@ -351,8 +536,21 @@ public final class ClassPreload implements ClassFileTransformer {
             }
             if (!copy.isEmpty()) {
                 try {
-                    write(file, fingerprint, copy);
+                    String writeFp = fingerprint;
+                    if (jarFingerprint != null && !"portable".equals(writeFp)) {
+                        jarFingerprint.completeAndSave(stateDir);
+                        writeFp = jarFingerprint.digest();
+                    }
+                    write(file, writeFp, copy);
                     written = ", wrote " + copy.size() + " classes for next launch";
+                    if (persistState && stateDir != null) {
+                        PreloadState.LaunchState st = new PreloadState.LaunchState();
+                        st.fingerprint = writeFp;
+                        st.launchesSinceRecord = 0;
+                        st.recordedStartupMillis = startupMillis;
+                        st.staleLastReplay = false;
+                        PreloadState.writeLaunchState(stateDir, st);
+                    }
                 } catch (IOException e) {
                     written = ", failed to write list: " + e;
                 }
@@ -360,10 +558,24 @@ public final class ClassPreload implements ClassFileTransformer {
                     recorded.clear();
                 }
             }
+        } else if (persistState && started && stateDir != null) {
+            PreloadState.clearRunning(stateDir);
+            PreloadState.LaunchState st = launchState != null && fingerprint.equals(launchState.fingerprint)
+                    ? launchState
+                    : new PreloadState.LaunchState();
+            st.fingerprint = fingerprint;
+            st.launchesSinceRecord++;
+            st.staleLastReplay = dw != null && dw.isMostlyStale();
+            PreloadState.writeLaunchState(stateDir, st);
+            final PreloadState.JarSetFingerprint jfp = jarFingerprint;
+            if (jfp != null) {
+                Thread cacheWriter = new Thread(() -> jfp.saveCache(stateDir), "ForgeTurbo-PreloadCacheWriter");
+                cacheWriter.setDaemon(true);
+                cacheWriter.start();
+            }
         }
-        Instrumentation registration = owner;
-        owner = null;
-        if (registration != null) registration.removeTransformer(this);
+
+        detachTransformer();
         System.getProperties().remove(STOP_HOOK_KEY);
         String report = report() + written;
         ForgeTurboCore.log(report);
@@ -372,7 +584,16 @@ public final class ClassPreload implements ClassFileTransformer {
 
     private String report() {
         StringBuilder sb = new StringBuilder("classPreload: ").append(planState);
-        if (planned != null) {
+        DirectPreloadWorker dw = directWorker;
+        if (dw != null) {
+            sb.append(", mode=direct (").append(dw.formatStats()).append(')');
+            if (directSummary != null) {
+                sb.append(" [").append(directSummary).append(']');
+            }
+        } else if (planned != null) {
+            if (directMode) {
+                sb.append(", mode=direct");
+            }
             sb.append(", preloaded ").append(preloaded.get()).append(", missing ").append(missing.get());
             if (preloadDoneNanos != 0) {
                 sb.append(", done after ").append(TimeUnit.NANOSECONDS.toMillis(preloadDoneNanos - startNanos)).append(" ms");
@@ -382,14 +603,21 @@ public final class ClassPreload implements ClassFileTransformer {
         if (staged) {
             sb.append(", staged, workers=").append(threads).append(", earlyMain=").append(early.get())
                     .append(", mainBlockedByPreloadSamples=").append(contended.get()).append('/').append(samples.get());
-            if (started) sb.append(", startOffsetMs=").append(TimeUnit.NANOSECONDS.toMillis(startNanos - firstDefine));
-            if (!construct) sb.append(", no mod-loading worker observed");
+            if (started) {
+                sb.append(", startOffsetMs=").append(TimeUnit.NANOSECONDS.toMillis(startNanos - firstDefine));
+            }
+            if (!construct) {
+                sb.append(", no mod-loading worker observed");
+            }
         }
         if (planned != null && !started && (!staged || construct)) {
             sb.append(", never started (mixin not selected)");
         }
         if (planned == null) {
             sb.append(", skipped ").append(skippedNested.get()).append(" nested in transforms");
+            if (skippedNonOwnDefine.get() > 0) {
+                sb.append(", skipped ").append(skippedNonOwnDefine.get()).append(" non-SJH defines");
+            }
         }
         sb.append(", main thread defined ").append(mainDefined.get()).append(" game classes itself");
         return sb.toString();
@@ -408,13 +636,37 @@ public final class ClassPreload implements ClassFileTransformer {
         return true;
     }
 
-    /** 不记录：隐藏类 / lambda，按名字按需生成的类（eventbus 监听器包装、Mixin synthetic）。 */
+    /** 不记录：隐藏类 / lambda / Mixin & MixinExtras 合成类 / EventBus 动态包装类。 */
     static boolean keep(String internalName) {
-        if (internalName.contains("$$Lambda") || internalName.contains("/0x") || internalName.startsWith("org/spongepowered/asm/synthetic/")) {
+        if (internalName.contains("$$Lambda")
+                || internalName.contains("/0x")
+                || internalName.contains("$Anonymous$")
+                || internalName.indexOf('+') >= 0
+                || internalName.startsWith("org/spongepowered/asm/synthetic/")) {
+            return false;
+        }
+        if (internalName.startsWith("com/llamalad7/mixinextras/") && internalName.contains("/generated/")) {
             return false;
         }
         int slash = internalName.lastIndexOf('/');
-        return !internalName.startsWith("__", slash + 1);
+        if (internalName.startsWith("__", slash + 1)) {
+            return false;
+        }
+        int dollar = internalName.lastIndexOf('$');
+        if (dollar >= 0 && internalName.length() - dollar - 1 == 32) {
+            boolean allHex = true;
+            for (int i = dollar + 1; i < internalName.length(); i++) {
+                char c = internalName.charAt(i);
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
+                    allHex = false;
+                    break;
+                }
+            }
+            if (allHex) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean nestedInTransform() {
@@ -422,12 +674,16 @@ public final class ClassPreload implements ClassFileTransformer {
         return StackWalker.getInstance().walk(s -> s.anyMatch(f -> f.getClassName().equals(frame)));
     }
 
+    private boolean inSjhReaderToClass() {
+        return StackWalker.getInstance().walk(s -> s.anyMatch(f ->
+                SJH_DEFINE_CLASS.equals(f.getClassName()) && SJH_DEFINE_METHOD.equals(f.getMethodName())));
+    }
+
     /**
-     * Mixin 的处理器已在 DEFAULT 环境下选好并准备完配置。只看“未访问配置数为 0”不够：
-     * PREINIT 阶段的选择已把配置全部标记为访问过，进入 DEFAULT 时处理器还会在全局锁内再选一次（并加载插件类）。
-     * 所以读处理器私有的 currentEnvironment（Mixin 是自动模块，包对所有模块开放）。
+     * Mixin 的处理器已在 DEFAULT 环境下选好并准备完配置。
+     * 通过 {@link ModLauncherBridge#openAndLookup} 访问私有字段，兼容 Java 17 及更高版本的严格模块封装。
      */
-    private static boolean mixinSelected(ClassLoader loader) {
+    private boolean mixinSelected(ClassLoader loader) {
         try {
             Class<?> envClass = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment", false, loader);
             Object defaultEnv = envClass.getMethod("getDefaultEnvironment").invoke(null);
@@ -439,11 +695,12 @@ public final class ClassPreload implements ClassFileTransformer {
                 return false;
             }
             java.lang.reflect.Field processorField = transformer.getClass().getDeclaredField("processor");
-            processorField.setAccessible(true);
-            Object processor = processorField.get(transformer);
+            Object processor = ModLauncherBridge.openAndLookup(owner, transformer.getClass())
+                    .unreflectGetter(processorField).invoke(transformer);
             java.lang.reflect.Field envField = processor.getClass().getDeclaredField("currentEnvironment");
-            envField.setAccessible(true);
-            if (envField.get(processor) != defaultEnv) {
+            Object procEnv = ModLauncherBridge.openAndLookup(owner, processor.getClass())
+                    .unreflectGetter(envField).invoke(processor);
+            if (procEnv != defaultEnv) {
                 return false;
             }
             Class<?> mixins = Class.forName("org.spongepowered.asm.mixin.Mixins", false, loader);
@@ -463,23 +720,26 @@ public final class ClassPreload implements ClassFileTransformer {
         }
     }
 
+    private static List<Path> listModJars(Path modsDir) throws IOException {
+        if (!Files.isDirectory(modsDir)) {
+            return List.of();
+        }
+        try (Stream<Path> s = Files.list(modsDir)) {
+            return s.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar"))
+                    .filter(Files::isRegularFile)
+                    .sorted()
+                    .toList();
+        }
+    }
+
     /** mods 目录下 jar 的文件名、大小、修改时间（按名字排序）的 SHA-256，外加 Java 主版本。 */
     static String fingerprint(Path mods) throws IOException {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             digest.update(("java " + Runtime.version().feature() + "\n").getBytes(StandardCharsets.UTF_8));
-            if (Files.isDirectory(mods)) {
-                List<Path> jars;
-                try (Stream<Path> s = Files.list(mods)) {
-                    jars = s.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar"))
-                            .filter(Files::isRegularFile)
-                            .sorted()
-                            .toList();
-                }
-                for (Path jar : jars) {
-                    String line = jar.getFileName() + "|" + Files.size(jar) + "|" + Files.getLastModifiedTime(jar).toMillis() + "\n";
-                    digest.update(line.getBytes(StandardCharsets.UTF_8));
-                }
+            for (Path jar : listModJars(mods)) {
+                String line = jar.getFileName() + "|" + Files.size(jar) + "|" + Files.getLastModifiedTime(jar).toMillis() + "\n";
+                digest.update(line.getBytes(StandardCharsets.UTF_8));
             }
             return HexFormat.of().formatHex(digest.digest(), 0, 16);
         } catch (java.security.NoSuchAlgorithmException e) {
@@ -487,15 +747,54 @@ public final class ClassPreload implements ClassFileTransformer {
         }
     }
 
-    static List<String> readPlan(Path file) throws IOException {
-        if (!Files.isRegularFile(file)) return null;
-        try (Stream<String> lines = Files.lines(file, StandardCharsets.UTF_8)) {
-            List<String> names = lines.map(String::strip)
-                    .filter(n -> !n.isEmpty() && !n.startsWith("#") && !n.startsWith(FINGERPRINT))
-                    .filter(n -> keep(n.replace('.', '/')))
-                    .limit(MAX_RECORDED).toList();
-            return names.isEmpty() ? null : names;
+    static final class PlanRead {
+        final String fingerprint;
+        final boolean portable;
+        final List<String> names;
+
+        PlanRead(String fingerprint, boolean portable, List<String> names) {
+            this.fingerprint = fingerprint;
+            this.portable = portable;
+            this.names = names;
         }
+    }
+
+    static PlanRead readPlanWithHeader(Path file) throws IOException {
+        if (!Files.isRegularFile(file)) {
+            return null;
+        }
+        String fp = null;
+        List<String> names = new ArrayList<>();
+        try (Stream<String> lines = Files.lines(file, StandardCharsets.UTF_8)) {
+            for (String raw : (Iterable<String>) lines::iterator) {
+                String line = raw.strip();
+                if (line.isEmpty() || line.startsWith("#")) {
+                    continue;
+                }
+                if (line.startsWith(FINGERPRINT)) {
+                    if (fp == null) {
+                        fp = line.substring(FINGERPRINT.length()).trim();
+                    }
+                    continue;
+                }
+                if (keep(line.replace('.', '/'))) {
+                    names.add(line);
+                    if (names.size() >= MAX_RECORDED) {
+                        break;
+                    }
+                }
+            }
+        }
+        if (names.isEmpty()) {
+            return null;
+        }
+        boolean portable = fp == null || fp.isEmpty() || "portable".equalsIgnoreCase(fp);
+        return new PlanRead(fp, portable, names);
+    }
+
+    static List<String> readPlan(Path file) throws IOException {
+        PlanRead read = readPlanWithHeader(file);
+        return read == null ? null : read.names;
     }
 
     static void write(Path file, String fingerprint, List<String> classes) throws IOException {

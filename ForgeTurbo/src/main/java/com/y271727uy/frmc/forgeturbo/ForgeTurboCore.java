@@ -4,6 +4,7 @@ import com.y271727uy.frmc.forgeturbo.fmlloader.DiscoveryPatch;
 import com.y271727uy.frmc.forgeturbo.fmlloader.JarJarCachePatch;
 import com.y271727uy.frmc.forgeturbo.fmlloader.ModDirDiscovererPatch;
 import com.y271727uy.frmc.forgeturbo.fmlloader.ModDirServicePrecheck;
+import com.y271727uy.frmc.forgeturbo.fmlloader.ScannerPatch;
 import com.y271727uy.frmc.forgeturbo.hook.Hooks;
 import com.y271727uy.frmc.forgeturbo.eventbus.EventWrapperPatch;
 import com.y271727uy.frmc.forgeturbo.jdk.ModuleGraphPatch;
@@ -78,6 +79,9 @@ public final class ForgeTurboCore {
         }
         if (premain && enabled("jarJarCache")) {
             install("jarJarCache", () -> inst.addTransformer(new JarJarCachePatch(inst), false));
+        }
+        if (premain && enabled("scanCache")) {
+            install("scanCache", () -> ScannerPatch.install(inst, gameDir()));
         }
         if (enabled("jarPackages")) {
             if (enabled("resourceIndex")) {
