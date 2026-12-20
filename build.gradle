@@ -18,6 +18,16 @@ version = mod_version
 group = mod_group_id
 
 repositories {
+    maven {
+        url = uri("https://server.cjsah.net:1002/maven/releases")
+        mavenContent { releasesOnly() }
+        content { includeModule("com.y271727uy", "computatio") }
+    }
+    maven {
+        url = uri("https://server.cjsah.net:1002/maven/snapshots")
+        mavenContent { snapshotsOnly() }
+        content { includeModule("com.y271727uy", "computatio") }
+    }
     mavenLocal()
     mavenCentral()
     maven {
@@ -40,7 +50,6 @@ base {
 }
 
 def mixinRuntimeSource = file('lib/MixinRuntime-mc1.20.1-1.0.jar')
-def computatioSource = file('lib/computatio-0.1.0.jar')
 
 tasks.register('repackMixinRuntime', Jar) {
     archiveFileName = mixinRuntimeSource.name
@@ -49,15 +58,6 @@ tasks.register('repackMixinRuntime', Jar) {
         exclude 'META-INF/MANIFEST.MF'
     }
     manifest.attributes('Automatic-Module-Name': 'frmc.mixinruntime')
-}
-
-tasks.register('repackComputatio', Jar) {
-    archiveFileName = computatioSource.name
-    destinationDirectory = layout.buildDirectory.dir('embedded-libs')
-    from(zipTree(computatioSource)) {
-        exclude 'META-INF/MANIFEST.MF'
-    }
-    manifest.attributes('Automatic-Module-Name': 'com.y271727uy.computatio')
 }
 
 def blahajSource = file('lib/blahaj-1.20.1-2.0.2.jar')
@@ -238,6 +238,7 @@ dependencies {
     modCompileOnly 'unusualfishmod:unusualfishmod-1.1.8'
     modCompileOnly 'starlight:starlight-1.1.2+forge.1cda73c'
     modCompileOnly 'create:create-1.20.1-6.0.8'
+    modCompileOnly 'flywheel:flywheel-forge-1.20.1-1.0.5'
     modCompileOnly 'betterfoliage:betterfoliage-5.0.2'
     modImplementation 'kaleidoscopetavern:kaleidoscopetavern-1.2.0-forge+mc1.20.1'
     modCompileOnly 'kaleidoscopecookery:kaleidoscopecookery-1.5.0-forge+mc1.20.1'  //森罗厨房
@@ -320,12 +321,11 @@ dependencies {
     modCompileOnly 'blahaj:blahaj-1.20.1-2.0.2'
     jarJar files(tasks.named('repackblahaj'))
 
-    compileOnly files('lib/computatio-0.1.0.jar')
-    runtimeOnly files('lib/computatio-0.1.0.jar')
-    clientAdditionalRuntimeClasspath files('lib/computatio-0.1.0.jar')
-    serverAdditionalRuntimeClasspath files('lib/computatio-0.1.0.jar')
-    gameTestServerAdditionalRuntimeClasspath files('lib/computatio-0.1.0.jar')
-    jarJar files(tasks.named('repackComputatio'))
+    // Forge userdev needs plain libraries on its legacy classpath.
+    def computatio = "com.y271727uy:computatio:0.1.5"
+    implementation(jarJar(computatio))
+    additionalRuntimeClasspath(computatio) { transitive = false }
+
     jarJar project(':MixinFabricExtras')
     // ForgeTurbo：LIBRARY，负责解压入口 jar；真正的优化由 -javaagent:ForgeTurboBoot.jar 从这里读出核心启动
     jarJar project(':ForgeTurbo')
@@ -372,6 +372,7 @@ tasks.register('syncDevMixinConfig', Copy) {
 }
 
 tasks.named('jar') {
+    from("COPYING", "COPYING.LESSER", "Additional Attributio.txt")
     dependsOn tasks.named('syncDevMixinConfig')
 }
 
@@ -491,6 +492,7 @@ idea {
 
 // 先创建小的locator jar
 tasks.register('locatorJar', Jar) {
+    from("COPYING", "COPYING.LESSER", "Additional Attributio.txt")
     archiveBaseName = 'frmc-loader'
     archiveVersion = ''
     archiveClassifier = ''

@@ -14,7 +14,6 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.ModList;
 
-/** Client-only setup entry point kept behind DistExecutor in the common mod class. */
 public final class FRMCClientSetup {
     private FRMCClientSetup() {
     }
@@ -38,6 +37,12 @@ public final class FRMCClientSetup {
             }
             if (ModList.get().isLoaded("flerovium")) {
                 FleroviumOptionsPage.register();
+            }
+            if (ModList.get().isLoaded("oculus")
+                && ModList.get().isLoaded("flywheel")
+                && !ModList.get().isLoaded("irisflw")
+                && !com.y271727uy.FRMC.integration.vulkanmod.VulkanBackend.isVulkan()) {
+                com.y271727uy.FRMC.integration.oculus.flywheel.IrisFlwCompat.init();
             }
         }
     }

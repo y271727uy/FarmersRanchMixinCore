@@ -1,0 +1,29 @@
+package com.y271727uy.FRMC.integration.oculus.flywheel.iris;
+
+import java.nio.FloatBuffer;
+import me.jellysquid.mods.sodium.client.gl.shader.uniform.GlUniform;
+import org.joml.Matrix3f;
+import org.lwjgl.opengl.GL30C;
+import org.lwjgl.system.MemoryStack;
+
+public class GlUniformMcMatrix3f extends GlUniform<Matrix3f> {
+    public GlUniformMcMatrix3f(int index) {
+        super(index);
+    }
+
+    public boolean isValid() {
+        return this.index >= 0;
+    }
+
+    @Override
+    public void set(Matrix3f value) {
+        if (this.index < 0) {
+            return;
+        }
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer buf = stack.callocFloat(12);
+            value.get(buf);
+            GL30C.glUniformMatrix3fv(this.index, false, buf);
+        }
+    }
+}

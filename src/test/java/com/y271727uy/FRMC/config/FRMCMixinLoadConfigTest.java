@@ -272,7 +272,6 @@ class FRMCMixinLoadConfigTest {
     void skipsVietnamDelightWormMixinWithoutTheMcreatorClass() {
         String mixin = "com.y271727uy.FRMC.mixin.vietnam_delight.WormDropHandlerMixin";
         assertFalse(FRMCMixinLoadConfig.isIntegrationEnabled(mixin, modId -> false));
-        // 1.1.3 keeps the mod id but deleted WormDropHandler. The test classpath is that jar.
         assertFalse(FRMCMixinLoadConfig.isIntegrationEnabled(mixin, "vietnam_delight"::equals));
     }
 
@@ -318,5 +317,111 @@ class FRMCMixinLoadConfigTest {
         String mixin = "com.y271727uy.FRMC.mixin.overweight_farming.FarmBlockMixin";
         assertFalse(FRMCMixinLoadConfig.isIntegrationEnabled(mixin, modId -> false));
         assertTrue(FRMCMixinLoadConfig.isIntegrationEnabled(mixin, "overweight_farming"::equals));
+    }
+
+    @Test
+    void embeddiumRetroPortMixinsRequireEmbeddium() {
+        String prefix = "com.y271727uy.FRMC.mixin.embeddium.perf.retro.";
+        for (String name : Set.of(
+                "ChunkRenderDispatcherIdleBuffersFixMixin",
+                "GlFenceSyncMixin",
+                "MappedStagingBufferDeleteMixin",
+                "GlBufferArenaCapacityMixin",
+                "NativeBufferAtomicMixin",
+                "DefaultChunkRendererNullResourceMixin",
+                "BakedQuadNormalFaceMixin",
+                "SpriteCoordinateExpanderMixin",
+                "RenderSectionManagerDirtyGraphMixin",
+                "BufferBuilderQuadSortMixin",
+                "GlStateManagerViewportMixin",
+                "SimpleFrustumUnrollMixin",
+                "OcclusionCullerAboveWorldMixin",
+                "FluidRendererWaterloggedMixin",
+                "AoFaceDataLightFixMixin",
+                "RenderRegionBatchCacheMixin",
+                "SectionRenderDataStorageVersionMixin",
+                "ChunkRenderListSnapshotMixin",
+                "DefaultChunkRendererBatchCacheMixin",
+                "RenderTargetFastBlitMixin",
+                "ChunkRenderListDistanceSortMixin",
+                "VisibleChunkCollectorDistanceSortMixin",
+                "RenderSectionManagerSortContextMixin")) {
+            String mixin = prefix + name;
+            assertFalse(FRMCMixinLoadConfig.isIntegrationEnabled(mixin, modId -> false));
+            assertTrue(FRMCMixinLoadConfig.isIntegrationEnabled(mixin, "embeddium"::equals));
+        }
+    }
+
+    @Test
+    void oculusPerfMixinsRequireOculusAndEmbeddium() {
+        String prefix = "com.y271727uy.FRMC.mixin.oculus.perf.";
+        for (String name : Set.of(
+                "CommonUniformsFrameCacheMixin",
+                "ShadowRendererLosslessPerfMixin",
+                "ShadowRendererEntityCullMixin",
+                "FullyBufferedMultiBufferSourceShadowGlintMixin",
+                "SegmentedBufferBuilderShadowSortMixin",
+                "AdvancedShadowCullingFrustumFmaMixin",
+                "TriEqualsPerfMixin",
+                "ParametersCacheKeyMixin",
+                "TransformPatcherPerfMixin",
+                "IncludeProcessorThreadSafeMixin",
+                "ProgramSetParallelMixin",
+                "ClientLevelSkyColorFastMixin",
+                "FogRendererFastMixin",
+                "IrisFolderPackCheckMixin",
+                "IdMapEmptyEntryMixin",
+                "ShaderPackScreenPerfMixin",
+                "shadowcull.BoxCullerAccessor",
+                "shadowcull.AdvancedShadowCullingFrustumAccessor",
+                "shadowcull.ReversedShadowFrustumAccessor",
+                "shadowcull.BoxCullingFrustumAccessor",
+                "shadowcull.RenderRegionManagerAccessor",
+                "shadowcull.RenderRegionSectionsAccessor",
+                "shadowcull.ViewportFrustumAccessor",
+                "shadowcull.VisibleChunkCollectorListsAccessor",
+                "shadowcull.RenderRegionNonEmptyMaskMixin",
+                "shadowcull.RenderSectionNonEmptyMaskMixin",
+                "shadowcull.RenderSectionManagerShadowCullMixin")) {
+            String mixin = prefix + name;
+            assertFalse(FRMCMixinLoadConfig.isIntegrationEnabled(mixin, "oculus"::equals));
+            assertFalse(FRMCMixinLoadConfig.isIntegrationEnabled(mixin, "embeddium"::equals));
+            assertTrue(FRMCMixinLoadConfig.isIntegrationEnabled(
+                mixin, Set.of("oculus", "embeddium")::contains
+            ));
+        }
+    }
+
+    @Test
+    void oculusFlywheelCompatMixinsRequireOculusEmbeddiumAndFlywheelAndYieldToStandaloneIrisFlw() {
+        String prefix = "com.y271727uy.FRMC.mixin.oculus.flywheel.";
+        for (String name : Set.of(
+                "flw.FlwCompilationAccessor",
+                "flw.FlwProgramsMixin",
+                "flw.PipelineCompilerMixin",
+                "flw.PipelineCompilerAccessor",
+                "flw.PooledMeshMixin",
+                "flw.MeshEmitterMixin",
+                "flw.MeshHelperMixin",
+                "iris.IrisRenderingPipelineMixin",
+                "iris.PipelineManagerMixin",
+                "iris.ProgramDirectivesMixin",
+                "iris.ProgramSamplersMixin",
+                "iris.ProgramSetMixin",
+                "iris.ProgramSourceMixin",
+                "iris.ShaderPackSourceNamesMixin",
+                "iris.ShadowRendererMixin",
+                "mc.ModelBlockRendererMixin")) {
+            String mixin = prefix + name;
+            assertFalse(FRMCMixinLoadConfig.isIntegrationEnabled(mixin, Set.of("oculus", "embeddium")::contains));
+            assertFalse(FRMCMixinLoadConfig.isIntegrationEnabled(mixin, Set.of("oculus", "flywheel")::contains));
+            assertFalse(FRMCMixinLoadConfig.isIntegrationEnabled(mixin, Set.of("embeddium", "flywheel")::contains));
+            assertTrue(FRMCMixinLoadConfig.isIntegrationEnabled(
+                mixin, Set.of("oculus", "embeddium", "flywheel")::contains
+            ));
+            assertFalse(FRMCMixinLoadConfig.isIntegrationEnabled(
+                mixin, Set.of("oculus", "embeddium", "flywheel", "irisflw")::contains
+            ));
+        }
     }
 }

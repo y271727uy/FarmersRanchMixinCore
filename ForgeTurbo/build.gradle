@@ -61,6 +61,9 @@ dependencies {
     testRuntimeOnly('com.google.guava:guava:31.1-jre') { transitive = false }
     testRuntimeOnly('net.minecraftforge:JarJarSelector:0.3.19') { transitive = false }
     testRuntimeOnly('org.apache.maven:maven-artifact:3.8.5') { transitive = false }
+    // ScanCacheTest 实例化真实 ModFile 所需，仅测试进程加载。
+    testRuntimeOnly('com.electronwill.night-config:core:3.6.4') { transitive = false }
+    testRuntimeOnly('com.electronwill.night-config:toml:3.6.4') { transitive = false }
     testImplementation('org.ow2.asm:asm:9.9.1') { transitive = false }
     testImplementation('org.ow2.asm:asm-tree:9.9.1') { transitive = false }
     testImplementation('org.ow2.asm:asm-analysis:9.9.1') { transitive = false }

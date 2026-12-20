@@ -1,0 +1,15 @@
+Iris & Oculus Flywheel Compat (irisflw) 2.0.3
+Author: Leon
+License: MIT (see IrisFlwCompat-LICENSE.txt)
+
+Ported into FRMC under:
+- src/main/java/com/y271727uy/FRMC/integration/oculus/flywheel/**
+- src/main/java/com/y271727uy/FRMC/mixin/oculus/flywheel/**
+- src/main/resources/assets/flywheel/flywheel/internal/iris_instancing/**
+
+Modifications in FRMC:
+- Adapted into FRMC's client initialization, Vulkan mode gate, and EmbeddiumPortConfig toggle (oculus_flywheel_compat).
+- Fixed mc_Entity vector swizzle dimension mismatch on vec2 _flw_v_mc_Entity in vertex_ext_input.vert and GlslTransformerVertPatcher.
+- Fixed GL program handle leak on Iris pipeline linking in IrisProgramLinker.
+- Fixed triggerFallback() to release IrisInstancingPrograms and guarded nullable program lookups in OIT/crumbling draw paths.
+- Dropped unused dead classes (GlslTransformerFragPatcher, CubiodBuilderTriView, MixinProgramStitcher, ShaderCompilerAccessor, SimpleQuadMeshAccessor).

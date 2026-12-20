@@ -7,27 +7,25 @@ import java.util.function.Predicate;
 
 import net.minecraftforge.fml.loading.FMLLoader;
 
-/** Mixin 加载配置：可选模组集成与兼容性层的加载条件统一在此定义。 */
 public final class FRMCMixinLoadConfig {
     private static final String MIXIN_PACKAGE = "com.y271727uy.FRMC.mixin.";
     private static final List<String> BASE_MIXIN_PACKAGE_PREFIXES = List.of("minecraft.blockchecking.timing.");
-    /**
-     * 蚯蚓掉落只存在于 MCreator 包 {@code net.mcreator.vietnamdelight.WormDropHandler}。
-     * 1.1.3 仍是同一个 modid，但已经删掉这个类，不能按 modid 硬套。
-     */
     private static final String VIETNAM_WORM_MIXIN = "vietnam_delight.WormDropHandlerMixin";
     private static final String VIETNAM_WORM_TARGET = "net.mcreator.vietnamdelight.WormDropHandler";
     private static final String FASTCHUNKGEN_DFU_MIXIN = "fastchunkgen.TypeMixin";
     private static final String FASTCHUNKGEN_DFU_TARGET = "com.misanthropy.fastchunkgen.base.common.util.CFUtil";
     private static final String OCULUS_ENTITY_MIXIN = MIXIN_PACKAGE + "oculus.EmbeddiumEntityRenderMixin";
-    /** Emberbium 自带这些功能（modid 同为 embeddium），检测到它自己的实现类就不再重复注入。 */
     private static final String EMBEDDIUM_GUI_MIXINS = "embeddium.gui.";
     private static final String EMBERBIUM_GUI_ANIMATION = "org.embeddedt.embeddium.gui.animation.Animation";
     private static final String EMBEDDIUM_FADE_MIXINS = "embeddium.fade.";
     private static final String EMBERBIUM_CHUNK_FADE_IN = "org.embeddedt.embeddium.render.chunk.ChunkFadeIn";
     private static final String EMBEDDIUM_PERF_MIXINS = "embeddium.perf.";
-    /** 阴影更新间隔的注入点只在 Oculus 1.8.0 上核对过；Emberlens（modid 同为 oculus）自带该功能。 */
+    private static final String EMBEDDIUM_GL_BUFFER_ARENA_MIXIN = "embeddium.perf.retro.GlBufferArenaCapacityMixin";
+    private static final String EMBEDDIUM_GL_BUFFER_ARENA_TARGET = "me.jellysquid.mods.sodium.client.gl.arena.GlBufferArena";
     private static final String OCULUS_SHADOW_MIXINS = MIXIN_PACKAGE + "oculus.shadow.";
+    private static final String OCULUS_PERF_MIXINS = "oculus.perf.";
+    private static final String OCULUS_SHADOW_CULL_MIXINS = "oculus.perf.shadowcull.";
+    private static final String OCULUS_FLYWHEEL_MIXINS = "oculus.flywheel.";
     private static final String EMBERLENS_PASS_TIMERS = "net.irisshaders.iris.pipeline.PassTimers";
     private static final String EMBERBIUM_RADIX_SORT = "me.jellysquid.mods.sodium.client.util.sorting.RadixSort";
     private static final String XAERO_MINIMAP_REFRESH_MIXIN = MIXIN_PACKAGE + "xaero.minimap.MinimapFboRefreshMixin";
@@ -38,7 +36,6 @@ public final class FRMCMixinLoadConfig {
         MIXIN_PACKAGE + "xaero.worldmap.MapWriterLayerMarksMixin",
         MIXIN_PACKAGE + "xaero.worldmap.TextureUploadBenchmarkMixin"
     );
-    /** 只测量的世界生成诊断：默认不织入，由 {@link WorldgenDiagnosticsSwitch} 决定。 */
     private static final String WORLDGEN_DIAGNOSTICS_MIXINS = MIXIN_PACKAGE + "minecraft.worldgen.diagnostics.";
     private static final String AR_GECKOLIB_MIXINS = MIXIN_PACKAGE + "acceleratedrendering.geckolib.";
     private static final String AR_MAID_MIXINS = MIXIN_PACKAGE + "acceleratedrendering.touhoulittlemaid.";
@@ -48,12 +45,12 @@ public final class FRMCMixinLoadConfig {
         new OptionalMixinIntegration("constancy.", "constancy", "modernfix"),
         new OptionalMixinIntegration("minecraft.recipe.deduplicator.farmersdelight.", "farmersdelight"),
         new OptionalMixinIntegration("alexscaves.", "alexscaves"),
-        // 目标是原版 Climate.ParameterList，但实现了 TerraBlender 的接口，必须装了 TerraBlender 才能加载。
         new OptionalMixinIntegration("minecraft.worldgen.locate.ParameterListMixin", "terrablender"),
         new OptionalMixinIntegration("alexscaves.MagneticOrbitVertexMixin", "alexscaves", "embeddium"),
         new OptionalMixinIntegration("alexsmobs.", "alexsmobs"),
         new OptionalMixinIntegration("aquaculture.", "aquaculture"),
         new OptionalMixinIntegration("architectury.", "architectury"),
+        new OptionalMixinIntegration("oculus.flywheel.", "oculus", "embeddium", "flywheel"),
         new OptionalMixinIntegration("oculus.", "oculus", "embeddium"),
         new OptionalMixinIntegration("acceleratedrendering.render.RendererBoarLodMixin", "acceleratedrendering", "citadel", "untamedwilds"),
         new OptionalMixinIntegration("acceleratedrendering.render.LevelRendererCitadelMixin", "acceleratedrendering", "citadel"),
@@ -80,7 +77,6 @@ public final class FRMCMixinLoadConfig {
         new OptionalMixinIntegration("ftbquests.", "ftbquests"),
         new OptionalMixinIntegration("ftblibrary.", "ftblibrary"),
         new OptionalMixinIntegration("sophisticatedcore.", "sophisticatedcore"),
-        // 字段类型来自小地图，两个都装了才加载。
         new OptionalMixinIntegration("xaero.worldmap.SupportXaeroMinimapAccessor", "xaeroworldmap", "xaerominimap"),
         new OptionalMixinIntegration("foragersinsight.", "foragersinsight"),
         new OptionalMixinIntegration("forestry.", "forestry"),
@@ -120,7 +116,6 @@ public final class FRMCMixinLoadConfig {
         new OptionalMixinIntegration("sinytra_connector.", "connectormod"),
         new OptionalMixinIntegration("thirst.", "thirst"),
         new OptionalMixinIntegration("untamed_wilds.", "untamedwilds"),
-        // The direct-route check lives in CitadelGroundPath, which also references Citadel's path nodes.
         new OptionalMixinIntegration("untamed_wilds.TerrestrialPathNavigationMixin", "untamedwilds", "citadel"),
         new OptionalMixinIntegration("unusualfishmod.", "unusualfishmod"),
         new OptionalMixinIntegration("vietnam_delight.cooking.", "vietnam_delight", "farmersdelight"),
@@ -129,7 +124,6 @@ public final class FRMCMixinLoadConfig {
         new OptionalMixinIntegration("vitalherbs.", "vital_herbs"),
         new OptionalMixinIntegration("xaero.minimap.", "xaerominimap"),
         new OptionalMixinIntegration("xaero.worldmap.", "xaeroworldmap"),
-        // 团队地图：目标类引用 FTB Teams API，需要 FTB Teams 同时在场。
         new OptionalMixinIntegration("xaero.minimap.ftbteams.", "xaerominimap", "ftbteams"),
         new OptionalMixinIntegration("xaero.worldmap.ftbteams.", "xaeroworldmap", "ftbteams"),
         new OptionalMixinIntegration("ftbteams.", "ftbteams", "ftblibrary"),
@@ -144,18 +138,14 @@ public final class FRMCMixinLoadConfig {
         try {
             MixinFabricExtras.init();
         } catch (Throwable ignored) {
-            // MixinFabricExtras is optional and may be queried before Mixin is active.
         }
     }
 
-    /** Runtime availability check for the optional Starlight/Create compatibility layer. */
     public static boolean isEnabled() {
         return isModLoaded("starlight") && isModLoaded("create");
     }
 
-    /** Whether an optional integration mixin may load, based on the runtime mod list. */
     public static boolean isIntegrationEnabled(String mixinClassName) {
-        // VulkanMod 的 Vulkan 后端下，与其渲染路径冲突的 mixin 不加载；OpenGL 模式照常。
         if (VulkanModeMixinGate.isBlocked(mixinClassName)) {
             return false;
         }
@@ -234,6 +224,19 @@ public final class FRMCMixinLoadConfig {
         if (relativeMixinName.startsWith(EMBEDDIUM_PERF_MIXINS) && isClassPresent(EMBERBIUM_RADIX_SORT)) {
             return false;
         }
+        if (EMBEDDIUM_GL_BUFFER_ARENA_MIXIN.equals(relativeMixinName)
+                && !isClassPresent(EMBEDDIUM_GL_BUFFER_ARENA_TARGET)) {
+            return false;
+        }
+        if (relativeMixinName.startsWith(OCULUS_PERF_MIXINS) && isClassPresent(EMBERLENS_PASS_TIMERS)) {
+            return false;
+        }
+        if (relativeMixinName.startsWith(OCULUS_SHADOW_CULL_MIXINS) && isClassPresent(EMBERBIUM_RADIX_SORT)) {
+            return false;
+        }
+        if (relativeMixinName.startsWith(OCULUS_FLYWHEEL_MIXINS) && modLoaded.test("irisflw")) {
+            return false;
+        }
         if (VIETNAM_WORM_MIXIN.equals(relativeMixinName) && !isClassPresent(VIETNAM_WORM_TARGET)) {
             return false;
         }
@@ -259,7 +262,6 @@ public final class FRMCMixinLoadConfig {
         try {
             return FMLLoader.getLoadingModList().getModFileById(modId) != null;
         } catch (Throwable ignored) {
-            // During early loading, a failed availability check must disable optional mixins.
             return false;
         }
     }
